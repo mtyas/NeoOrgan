@@ -1,0 +1,50 @@
+#pragma once
+
+#include <juce_gui_basics/juce_gui_basics.h>
+#include <juce_audio_processors/juce_audio_processors.h>
+#include <vector>
+#include <memory>
+#include "../Common/ParameterIDs.h"
+#include "ParamSlider.h"
+#include "ParamControls.h"
+
+class NeoOrganAudioProcessor;
+
+class ModelControlsComponent : public juce::Component
+{
+public:
+    ModelControlsComponent(NeoOrganAudioProcessor& processorToUse);
+    ~ModelControlsComponent() override = default;
+
+    void paint(juce::Graphics& g) override;
+    void resized() override;
+    void updateActiveModel(int modelIndex);
+
+private:
+    NeoOrganAudioProcessor& processor;
+    int currentModel = 0;
+
+    struct ControlItem
+    {
+        std::unique_ptr<juce::Component> comp;
+        std::unique_ptr<juce::Label> label;
+    };
+    std::vector<ControlItem> items;
+
+    // Attachments
+    std::vector<std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment>> sliderAttachments;
+    std::vector<std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment>> buttonAttachments;
+    std::vector<std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment>> comboAttachments;
+
+    void clearControls();
+    void buildControlsForHammond();
+    void buildControlsForVox();
+    void buildControlsForFarfisa();
+    void buildControlsForBarrel();
+    void buildControlsForNeoSpectral();
+
+    void addRotaryKnob(const juce::String& paramId, const juce::String& title);
+    void addRockerTab(const juce::String& paramId, const juce::String& title, const juce::Colour& tabCol = juce::Colour());
+    void addCombo(const juce::String& paramId, const juce::String& title, const juce::StringArray& options);
+    void addLinearSlider(const juce::String& paramId, const juce::String& title);
+};

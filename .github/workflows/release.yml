@@ -1,0 +1,173 @@
+name: Release Build
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows
+            os: windows-2022
+            package_name: Windows-x64.zip
+          - name: macOS
+            os: macos-14
+            package_name: macOS-Universal.zip
+          - name: Linux
+            os: ubuntu-22.04
+            package_name: Linux-x64.tar.gz
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install Linux Dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libasound2-dev \
+            libjack-jackd2-dev \
+            libfreetype6-dev \
+            libx11-dev \
+            libxcomposite-dev \
+            libxcursor-dev \
+            libxinerama-dev \
+            libxrandr-dev \
+            libgl1-mesa-dev \
+            libglu1-mesa-dev \
+            libfontconfig1-dev \
+            ninja-build
+
+      - name: Install Ninja (macOS)
+        if: runner.os == 'macOS'
+        run: brew install ninja
+
+      - name: Configure CMake (Windows)
+        if: runner.os == 'Windows'
+        run: |
+          cmake -B build -G "Visual Studio 17 2022" -A x64 -DCMAKE_BUILD_TYPE=Release
+
+      - name: Configure CMake (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"
+
+      - name: Configure CMake (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build Plugins
+        run: |
+          cmake --build build --config Release -j 4
+
+      - name: Package Artifacts (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist/package | Out-Null
+          Get-ChildItem -Path build/NeoOrgan_artefacts -Filter "NeoOrgan.clap" -Recurse | Select-Object -First 1 | ForEach-Object { Copy-Item $_.FullName -Destination dist/package/ }
+          Get-ChildItem -Path build/NeoOrgan_artefacts -Filter "NeoOrgan.vst3" -Recurse | Select-Object -First 1 | ForEach-Object { Copy-Item -Recurse $_.FullName -Destination dist/package/ }
+          Get-ChildItem -Path build/NeoOrgan_artefacts -Filter "NeoOrgan.exe" -Recurse | Select-Object -First 1 | ForEach-Object { Copy-Item $_.FullName -Destination dist/package/ }
+          Copy-Item "README.md" -Destination dist/package/
+          Copy-Item "docs/MANUAL.md" -Destination dist/package/
+          $tagName = "${{ github.ref_name }}"
+          if ([string]::IsNullOrEmpty($tagName) -or $tagName -notmatch '^v') { $tagName = "v1.0.0" }
+          $zipName = "NeoOrgan-$tagName-Windows-x64.zip"
+          Compress-Archive -Path dist/package/* -DestinationPath $zipName -Force
+          Write-Host "Created archive: $zipName"
+
+      - name: Package Artifacts (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          mkdir -p dist/package
+          find build/NeoOrgan_artefacts -name "NeoOrgan.clap" -exec cp -R {} dist/package/ \;
+          find build/NeoOrgan_artefacts -name "NeoOrgan.vst3" -exec cp -R {} dist/package/ \;
+          find build/NeoOrgan_artefacts -name "NeoOrgan.component" -exec cp -R {} dist/package/ \;
+          find build/NeoOrgan_artefacts -name "NeoOrgan.app" -exec cp -R {} dist/package/ \;
+          cp README.md dist/package/
+          cp docs/MANUAL.md dist/package/
+          TAG_NAME="${{ github.ref_name }}"
+          if [[ -z "$TAG_NAME" || "$TAG_NAME" != v* ]]; then TAG_NAME="v1.0.0"; fi
+          ZIP_NAME="NeoOrgan-${TAG_NAME}-macOS-Universal.zip"
+          cd dist/package && zip -r "../../${ZIP_NAME}" * && cd ../..
+          echo "Created archive: ${ZIP_NAME}"
+
+      - name: Package Artifacts (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          mkdir -p dist/package
+          find build/NeoOrgan_artefacts -name "NeoOrgan.clap" -exec cp -R {} dist/package/ \;
+          find build/NeoOrgan_artefacts -name "NeoOrgan.vst3" -exec cp -R {} dist/package/ \;
+          find build/NeoOrgan_artefacts -type f -name "NeoOrgan" -exec cp {} dist/package/ \;
+          cp README.md dist/package/
+          cp docs/MANUAL.md dist/package/
+          TAG_NAME="${{ github.ref_name }}"
+          if [[ -z "$TAG_NAME" || "$TAG_NAME" != v* ]]; then TAG_NAME="v1.0.0"; fi
+          TAR_NAME="NeoOrgan-${TAG_NAME}-Linux-x64.tar.gz"
+          tar -czvf "${TAR_NAME}" -C dist/package .
+          echo "Created archive: ${TAR_NAME}"
+
+      - name: Upload Build Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: neoorgan-build-${{ matrix.name }}
+          path: |
+            NeoOrgan-*.zip
+            NeoOrgan-*.tar.gz
+
+  release:
+    name: Create GitHub Release
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download Build Artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: neoorgan-build-*
+          merge-multiple: true
+          path: release-files
+
+      - name: Display Release Files
+        run: ls -la release-files
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: NeoOrgan ${{ github.ref_name }}
+          draft: false
+          prerelease: false
+          files: release-files/*
+          body: |
+            # NeoOrgan ${{ github.ref_name }}
+            *A Next-Generation Multi-Engine Organ & Additive Synthesizer by mtyas*
+
+            ### Included Packages
+            - **Windows (x64)**: `CLAP`, `VST3`, `Standalone` (`NeoOrgan-${{ github.ref_name }}-Windows-x64.zip`)
+            - **macOS (Universal - Apple Silicon & Intel)**: `CLAP`, `VST3`, `AU`, `Standalone` (`NeoOrgan-${{ github.ref_name }}-macOS-Universal.zip`)
+            - **Linux (x64)**: `CLAP`, `VST3`, `Standalone` (`NeoOrgan-${{ github.ref_name }}-Linux-x64.tar.gz`)
+
+            ### Features in v1.0.0
+            - **5 Tonal Engines**: Hammond B3 Tonewheel, Vox Continental Combo, Farfisa Compact Combo with Booster, French Mechanical Barrel Organ (*Orgue de Barbarie*), and Neo Spectral Additive Synthesizer.
+            - **16-Drawbar Console**: Interactive Bezier harmonic curve canvas with freehand drawing and instant harmonic shape presets.
+            - **16-Tonewheel LFO Matrix**: Independent per-harmonic modulation with Sine/Triangle/Saw/Square/S&H shapes, tempo sync, phase spreading, and zero-clamping bipolar modulation.
+            - **Physical Leslie Rotary Speaker**: Dual-rotor horn & drum physics simulation with click-and-drag RPM speed adjustment on the rotating graphic.
+            - **Studio Effects Rack**: 4-mode algorithmic reverb (Cathedral Hall, Spring Tank, Studio Plate, Ambient Cloud), Scanner Vibrato & Tube Drive, Stereo Cross-Delay.
+            - **20 Curated Factory Presets** & User Preset Management.
+            - **Full MIDI Learn & 64-Step Undo/Redo**.

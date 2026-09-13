@@ -1,0 +1,264 @@
+#include "NeoSpectralEngine.h"
+#include "../../Common/ParameterIDs.h"
+#include <cmath>
+
+namespace NeoOrganDSP
+{
+    NeoSpectralEngine::NeoSpectralEngine()
+    {
+        for (auto& v : voices)
+        {
+            v = NeoVoice();
+        }
+    }
+
+    void NeoSpectralEngine::prepare(double sampleRate, int maxBlockSize)
+    {
+        juce::ignoreUnused(maxBlockSize);
+        currentSampleRate = (sampleRate > 0.0) ? sampleRate : 44100.0;
+        reset();
+    }
+
+    void NeoSpectralEngine::reset()
+    {
+        for (auto& v : voices)
+        {
+            v.isDown = false;
+            v.currentGain = 0.0f;
+            v.targetGain = 0.0f;
+            v.envValue = 0.0f;
+            v.harmonicPhases.fill(0.0f);
+            v.filterL.reset();
+            v.filterR.reset();
+        }
+        activeNoteCount = 0;
+        lfoPhase = 0.0f;
+        currentHarmonicGains.fill(0.0f);
+    }
+
+    void NeoSpectralEngine::noteOn(int midiNote, float velocity)
+    {
+        if (midiNote < 0 || midiNote >= 128) return;
+
+        auto& v = voices[midiNote];
+        if (!v.isDown)
+        {
+            v.isDown = true;
+            v.velocity = std::clamp(velocity, 0.05f, 1.0f);
+            v.targetGain = 1.0f;
+            v.envValue = 1.0f;
+            activeNoteCount++;
+        }
+    }
+
+    void NeoSpectralEngine::noteOff(int midiNote)
+    {
+        if (midiNote < 0 || midiNote >= 128) return;
+
+        auto& v = voices[midiNote];
+        if (v.isDown)
+        {
+            v.isDown = false;
+            v.targetGain = 0.0f;
+            activeNoteCount = std::max(0, activeNoteCount - 1);
+        }
+    }
+
+    void NeoSpectralEngine::allNotesOff()
+    {
+        for (auto& v : voices)
+        {
+            v.isDown = false;
+            v.targetGain = 0.0f;
+            v.currentGain = 0.0f;
+            v.envValue = 0.0f;
+        }
+        activeNoteCount = 0;
+    }
+
+    bool NeoSpectralEngine::isNoteActive(int midiNote) const
+    {
+        if (midiNote < 0 || midiNote >= 128) return false;
+        return voices[midiNote].isDown || voices[midiNote].currentGain > 0.001f;
+    }
+
+    float NeoSpectralEngine::computeMorphedHarmonic(float phase, float morph, int harmonicIdx)
+    {
+        // 0.0: Pure Sine
+        float s0 = std::sin(phase);
+
+        // 1.0: Pipe Organ (Soft saturated sine with subtle chiff edge)
+        float s1 = fastTanh(s0 * 1.5f);
+
+        // 2.0: Harmonic Saw/Square
+        float saw = 1.0f - (phase / PI);
+        float pulse = (phase < PI) ? 0.8f : -0.8f;
+        float s2 = 0.5f * (saw + pulse);
+
+        // 3.0: Metallic / Crystalline FM Bell
+        float fmMod = std::sin(phase * 1.4142f) * 1.8f;
+        float s3 = std::sin(phase + fmMod);
+
+        // 4.0: Vocal Formant (emphasizing resonant harmonic frequencies)
+        float formantPh = phase * (1.0f + static_cast<float>(harmonicIdx) * 0.3f);
+        float s4 = std::sin(formantPh) * (0.5f + 0.5f * std::cos(phase));
+
+        if (morph <= 1.0f)
+            return s0 * (1.0f - morph) + s1 * morph;
+        if (morph <= 2.0f)
+            return s1 * (2.0f - morph) + s2 * (morph - 1.0f);
+        if (morph <= 3.0f)
+            return s2 * (3.0f - morph) + s3 * (morph - 2.0f);
+
+        return s3 * (4.0f - morph) + s4 * (morph - 3.0f);
+    }
+
+    void NeoSpectralEngine::renderNextBlock(float* outputL, float* outputR, int numSamples,
+                                            const juce::AudioProcessorValueTreeState& apvts)
+    {
+        // 16 Harmonic partial levels (from drawn canvas)
+        float harmonicGains[16];
+        if (externalHarmonicGains != nullptr)
+        {
+            for (int h = 0; h < 16; ++h)
+                harmonicGains[h] = externalHarmonicGains[h];
+        }
+        else
+        {
+            const auto& harmIDs = NeoOrganParams::getHarmonicParamIDs();
+            for (int h = 0; h < 16; ++h)
+            {
+                harmonicGains[h] = apvts.getRawParameterValue(harmIDs[h])->load() / 8.0f;
+            }
+        }
+        // Continuous block gain ramp: eliminates block-boundary clicks with 100% C0 continuity
+        std::array<float, 16> harmStartGains;
+        std::array<float, 16> harmGainSteps;
+        for (int h = 0; h < 16; ++h)
+        {
+            float startG = currentHarmonicGains[h];
+            float targetG = harmonicGains[h];
+            harmStartGains[h] = startG;
+            harmGainSteps[h] = (targetG - startG) / static_cast<float>(numSamples);
+            currentHarmonicGains[h] = targetG;
+        }
+
+        const auto& harmRatios = NeoOrganParams::getHarmonicRatios();
+
+        float morph = apvts.getRawParameterValue(NeoOrganParams::neoSpectralMorph)->load();
+        float stereoSpread = apvts.getRawParameterValue(NeoOrganParams::neoHarmonicSpread)->load();
+        float inharmonicTilt = apvts.getRawParameterValue(NeoOrganParams::neoInharmonicTilt)->load();
+
+        float baseCutoff = apvts.getRawParameterValue(NeoOrganParams::neoFilterCutoff)->load();
+        float resonance = apvts.getRawParameterValue(NeoOrganParams::neoFilterReso)->load();
+        int filterMode = static_cast<int>(apvts.getRawParameterValue(NeoOrganParams::neoFilterMode)->load());
+        float filterEnvAmt = apvts.getRawParameterValue(NeoOrganParams::neoFilterEnv)->load();
+        float lfoRate = apvts.getRawParameterValue(NeoOrganParams::neoLfoRate)->load();
+        bool lfoSync = apvts.getRawParameterValue(NeoOrganParams::neoLfoSync)->load() > 0.5f;
+        if (lfoSync)
+        {
+            int lfoDiv = static_cast<int>(apvts.getRawParameterValue(NeoOrganParams::neoLfoDiv)->load());
+            float beats = NeoOrganParams::getSyncDivisionBeats(lfoDiv);
+            double bpm = (hostBpm > 20.0 && hostBpm < 400.0) ? hostBpm : 120.0;
+            lfoRate = static_cast<float>(bpm / (60.0 * beats));
+        }
+        float lfoDepth = apvts.getRawParameterValue(NeoOrganParams::neoLfoDepth)->load();
+        float velSens = apvts.getRawParameterValue(NeoOrganParams::velocitySens)->load();
+
+        const float invSampleRate = 1.0f / static_cast<float>(currentSampleRate);
+        const float lfoPhaseInc = TWO_PI * lfoRate * invSampleRate;
+        const float gainSmooth = 1.0f - std::exp(-1.0f / (static_cast<float>(currentSampleRate) * 0.005f));
+        const float envDecay = std::exp(-1.0f / (static_cast<float>(currentSampleRate) * 0.45f)); // Filter env decay ~450ms
+
+        for (int s = 0; s < numSamples; ++s)
+        {
+            // LFO for filter/morph modulation
+            lfoPhase += lfoPhaseInc;
+            if (lfoPhase >= TWO_PI) lfoPhase -= TWO_PI;
+            float lfoVal = std::sin(lfoPhase);
+
+            float accL = 0.0f;
+            float accR = 0.0f;
+
+            for (int note = 24; note <= 108; ++note)
+            {
+                auto& v = voices[note];
+                v.currentGain += (v.targetGain - v.currentGain) * gainSmooth;
+
+                if (v.currentGain < 0.0001f)
+                    continue;
+
+                v.envValue *= envDecay;
+
+                float effectiveGain = v.currentGain;
+                if (velSens > 0.01f)
+                {
+                    effectiveGain *= ((1.0f - velSens) + velSens * v.velocity);
+                }
+
+                float baseFreq = midiToFreq(note);
+
+                // Modulate filter cutoff per voice
+                float modCutoff = baseCutoff * std::pow(2.0f, filterEnvAmt * v.envValue * 3.0f + lfoDepth * lfoVal * 1.5f);
+                modCutoff = std::clamp(modCutoff, 20.0f, static_cast<float>(currentSampleRate * 0.45f));
+                v.filterL.setParameters(modCutoff, resonance, static_cast<float>(currentSampleRate));
+                v.filterR.setParameters(modCutoff, resonance, static_cast<float>(currentSampleRate));
+
+                float voiceSumL = 0.0f;
+                float voiceSumR = 0.0f;
+
+                for (int h = 0; h < 16; ++h)
+                {
+                    float g = harmStartGains[h] + static_cast<float>(s) * harmGainSteps[h];
+                    if (g <= 0.0001f) continue;
+
+                    // Inharmonic tilt calculation: f_k = f * k^(1 + tilt * 0.15)
+                    float mult = harmRatios[h];
+                    if (inharmonicTilt > 0.001f && mult > 1.0f)
+                    {
+                        mult = std::pow(mult, 1.0f + inharmonicTilt * 0.18f);
+                    }
+
+                    float harmFreq = baseFreq * mult;
+                    if (harmFreq >= currentSampleRate * 0.48f)
+                        continue;
+
+                    float phInc = TWO_PI * harmFreq * invSampleRate;
+                    v.harmonicPhases[h] = std::fmod(v.harmonicPhases[h] + phInc, TWO_PI);
+
+                    float rawHarm = computeMorphedHarmonic(v.harmonicPhases[h], morph, h);
+
+                    // Stereo dispersion: odd harmonics lean left, even harmonics lean right
+                    float pan = (h % 2 == 0) ? (-0.8f * stereoSpread) : (0.8f * stereoSpread);
+                    float gainL = std::cos((pan + 1.0f) * 0.25f * PI);
+                    float gainR = std::sin((pan + 1.0f) * 0.25f * PI);
+
+                    voiceSumL += rawHarm * g * gainL;
+                    voiceSumR += rawHarm * g * gainR;
+                }
+
+                // Process through SVF filter
+                float lpL, hpL, bpL, notchL;
+                float lpR, hpR, bpR, notchR;
+                v.filterL.process(voiceSumL, lpL, hpL, bpL, notchL);
+                v.filterR.process(voiceSumR, lpR, hpR, bpR, notchR);
+
+                float filteredL = lpL;
+                float filteredR = lpR;
+                switch (filterMode)
+                {
+                    case 0: filteredL = lpL; filteredR = lpR; break;
+                    case 1: filteredL = bpL; filteredR = bpR; break;
+                    case 2: filteredL = hpL; filteredR = hpR; break;
+                    case 3: filteredL = notchL; filteredR = notchR; break;
+                }
+
+                accL += filteredL * effectiveGain;
+                accR += filteredR * effectiveGain;
+            }
+
+            outputL[s] += accL * 0.045f;
+            outputR[s] += accR * 0.045f;
+        }
+    }
+}

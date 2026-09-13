@@ -1,0 +1,224 @@
+# NeoOrgan User Manual
+*A Next-Generation Multi-Engine Organ & Additive Synthesizer*  
+**by mtyas**
+
+---
+
+## 1. Introduction
+
+**NeoOrgan** bridges the sonic heritage of classic electromechanical and acoustic organs with the expansive sound-design capabilities of modern additive synthesis and per-harmonic modulation.
+
+Unlike sample libraries or simplified organ emulations, NeoOrgan features **five distinct, purpose-built sound engines**, a **dual-mode harmonic console** equipped with 16 drawbars and 16 dedicated LFOs, and a physical/circuit-modeled studio effects rack including an authentic dual-rotor Leslie speaker and 4-mode algorithmic reverb.
+
+---
+
+## 2. Interface Overview
+
+![NeoOrgan Main GUI](screenshots/neoorgan_hammond_contour.png)
+
+The NeoOrgan user interface is divided into six logical functional areas:
+
+1. **Header Bar**: Displays the plugin title ("NEO ORGAN by mtyas"), Undo / Redo controls, Preset Browser, Options menu, Model Selector tabs, and the MIDI Learn toggle.
+2. **Harmonic Console Switcher**: Toggles between the **Harmonic Contour** canvas and the **16-LFO Matrix**.
+3. **Harmonic Console**: Central visual display for shaping the 16 harmonic drawbars or configuring per-drawbar LFO modulators.
+4. **Model-Specific Controls**: Context-sensitive control deck that dynamically updates to display the unique controls for the currently selected engine (Hammond, Vox, Farfisa, Barrel Organ, or Neo Spectral).
+5. **Effects Rack & Master Section**: Studio processing rack including Rotary Speaker, Vibrato & Tube Drive, Stereo Delay, 4-Mode Reverb, and Master Output controls.
+6. **Virtual Keyboard**: Onscreen interactive keyboard with animated key states.
+
+---
+
+## 3. The 16 Harmonic Drawbars
+
+NeoOrgan provides 16 harmonic intervals for each note:
+
+| Number | Footage / Interval | Harmonic Multiplier | Classic Color Coding |
+|:---:|:---:|:---:|:---:|
+| 1 | **16'** (Sub-Octave) | 0.5× | Brown |
+| 2 | **10 2/3'** (Sub-Fifth) | 0.75× | Brown |
+| 3 | **5 1/3'** (Fifth) | 1.5× | Brown |
+| 4 | **8'** (Fundamental) | 1.0× | White |
+| 5 | **4'** (2nd Harmonic / 8ve) | 2.0× | White |
+| 6 | **3 1/5'** (10th / Major 3rd) | 2.5× | Black |
+| 7 | **2 2/3'** (3rd Harmonic / 12th) | 3.0× | Black |
+| 8 | **2'** (4th Harmonic / 15th) | 4.0× | White |
+| 9 | **1 3/5'** (17th / Tierce) | 5.0× | Black |
+| 10 | **1 1/3'** (19th / Larigot) | 6.0× | Black |
+| 11 | **1 1/7'** (21st / Septième) | 7.0× | Black |
+| 12 | **1'** (8th Harmonic / 22nd) | 8.0× | White |
+| 13 | **9th** Harmonic | 9.0× | Black |
+| 14 | **10th** Harmonic | 10.0× | Black |
+| 15 | **12th** Harmonic | 12.0× | Black |
+| 16 | **16th** Harmonic | 16.0× | White |
+
+### Harmonic Contour Mode
+- **Individual Drawbar Drag**: Click and drag vertically on any drawbar node (or anywhere within its column) to adjust its level between `0` (silent) and `8` (maximum amplitude).
+- **Freehand Contour Drawing**: Click and drag horizontally across multiple drawbars to sculpt complex harmonic contours in a single gesture. A golden cubic Bezier curve smoothly interpolates between drawbar levels.
+- **Harmonic Quick-Preset Buttons**:
+  - `Sine (8')`: Isolates the fundamental 8' drawbar.
+  - `Classic 888`: Traditional jazz organ foundation (`88 8000 000`).
+  - `Full Plenum`: Full cathedral/rock registration with high brilliance.
+  - `Odd / Hollow`: Emphasizes odd harmonics (clarinet/reed hollow tone).
+  - `Bell Shimmer`: Upper partial peaks for crystalline chime and electric tones.
+  - `Saw Slope`: 1/N harmonic amplitude decay replicating an analog sawtooth.
+  - `Smooth`: Applies low-pass smoothing across the currently drawn curve.
+  - `Random`: Generates musical randomized harmonic distributions.
+  - `Clear All`: Resets all 16 drawbars to 0.
+
+---
+
+## 4. 16-Tonewheel LFO Matrix
+
+![NeoOrgan 16-LFO Matrix](screenshots/neoorgan_hammond_lfo.png)
+
+Clicking the **16-LFO MATRIX** button in the upper console reveals an independent modulation channel for each of the 16 harmonic drawbars.
+
+### Per-Harmonic Controls:
+- **Waveform Selector**: Choose from `Sine`, `Triangle`, `Sawtooth`, `Square`, or `Random (Sample & Hold)`.
+- **LFO Depth**: Sets the modulation depth applied to the drawbar level.
+- **Tempo Sync Toggle (`SYNC`)**: Locks LFO rate to host DAW tempo subdivisions (1/1, 1/2, 1/4, 1/8, 1/16, etc.) or allows free-running Hertz rates (0.05 Hz to 20 Hz).
+- **Rate Knob**: Sets modulation frequency or musical division.
+
+### Modulation Physics & Zero-Clamping
+NeoOrgan incorporates an intelligent zero-clamping bipolar modulation algorithm:
+- When a drawbar level is at `0.0`, negative LFO swings remain cleanly clamped at `0.0`, preventing phantom loudness or phase distortion. Positive swings smoothly elevate the harmonic partial into audibility.
+- When a drawbar is at maximum (`8.0`), positive LFO excursions are softly saturated, while negative excursions smoothly modulate downward.
+
+### Global Helper Functions:
+- **SPREAD 90 DEG**: Offsets adjacent LFO phases by 90° for progressive cascading wave motion.
+- **SPREAD 360 DEG**: Distributes LFO start phases evenly around a complete 360° circle for swirling, evolving timbres.
+- **SYNC ALL / FREE ALL**: Synchronizes all 16 LFOs to DAW tempo or releases them to free Hz mode.
+- **SINE ALL / RANDOM ALL**: Instantly assigns Sine or S&H waveforms across all 16 channels.
+- **RESET DEPTHS**: Silences all modulation depths to 0.
+
+---
+
+## 5. Engine Reference
+
+### 5.1 Hammond B3 Tonewheel Organ
+Meticulous recreation of the vintage 1950s tonewheel architecture:
+- **Key Click**: Recreates the electrical micro-arcing and contact bounce transients of the 9-busbar mechanical key switch. Includes authentic release click.
+- **Leakage (Crosstalk)**: Introduces subtle inductive crosstalk and motor hum from adjacent tonewheels for vintage warmth.
+- **Harmonic Percussion**:
+  - **Harmonic**: Switches between `2nd (4')` and `3rd (2 2/3')` harmonic overtone.
+  - **Decay**: `Fast` (~200ms) or `Slow` (~1000ms).
+  - **Volume**: `Normal` (standard percussion level with slight drawbar attenuation) or `Soft`.
+
+### 5.2 Vox Continental Combo Organ
+The quintessential British transistor combo organ used by The Doors, The Beatles, and The Animals:
+- **Flute <-> Reed Wave Blending**: Recreates the unique dual drawbar busbars. Blends between gentle sinusoidal filtering (*Flute*) and raw, raspy frequency-divided pulses (*Reed*).
+- **Mixture IV**: Introduces a multi-rank chorus overtone cluster (2nd, 3rd, 4th, and 5th harmonics).
+- **Vib Rate & Depth**: Transistorized vibrato oscillator circuit.
+- **Bass Boost**: Engages low-frequency resonant shelving for solid, punchy bass lines.
+
+### 5.3 Farfisa Compact Combo Organ
+Classic Italian transistor combo organ famous for surf rock and 1970s punk:
+- **Voice Rocker Tabs**: Directly engages vintage filter formant voicings: `Bass 16'`, `Strings 16'`, `Flute 8'`, `Oboe 8'`, `Trumpet 8'`, `Strings 8'`, and `Clarion 4'`.
+- **Multi-Tone Booster**: Overdrives the harmonic divider filters with dedicated high-mid emphasis (`Boost Amt`).
+- **Percussion Repeat**: Syncable repeating staccato percussion effect with selectable tempo divisions (`1/8`, `1/16`, `1/32`, etc.).
+
+### 5.4 French Mechanical Barrel Organ (*Orgue de Barbarie*)
+A tribute to traditional French street fairground and mechanical cylinder barrel organs:
+- **Bellows Sag**: Simulates the pneumatic pressure drop of hand-pumped bellows under dense polyphony, causing characteristic pitch-droop and microtonal breathing.
+- **Crank Speed**: Controls the rotational velocity of the mechanical cylinder and bellows pump, influencing tremulant pulsation and attack onset.
+- **Wood Flue vs Brass Reed**: Blends between warm, mellow wooden bourdon pipes and buzzy brass reed ranks.
+- **Tracker Knock**: Mechanical wooden clatter and pneumatic valve tap transients triggered on key strikes.
+- **Tremulant**: Pneumatic air flutter valve producing classic waltz vibrato.
+
+### 5.5 Neo Spectral Additive Synthesizer
+A futuristic, modern synthesizer engine built directly upon NeoOrgan's 16-partial additive core:
+- **Morph**: Seamlessly warps the harmonic spectrum from warm pure fundamentals to metallic, inharmonic, or bell-like partial structures.
+- **Spread**: Pans even and odd harmonics across the stereo field for wide, immersive textures.
+- **Tilt**: Tilts the overall harmonic spectral slope (boosting low partials or brightening high overtones).
+- **Filter Section**: Resonant multi-mode ladder filter (`Low-Pass`, `Band-Pass`, `High-Pass`) with Cutoff and Resonance controls.
+- **Filter Envelope & LFO**: Dedicated modulation envelope and tempo-syncable LFO routed directly to filter cutoff.
+
+---
+
+## 6. Studio Effects Rack
+
+### 6.1 Rotary Speaker (Leslie Simulation)
+A comprehensive physical model of the classic dual-rotor speaker cabinet:
+- **Physics Modeling**: Separate simulation of the high-frequency horn and low-frequency bass rotor drum, each with independent rotation speeds, inertia, and motor ramp times.
+- **Doppler & Cabinet Reflection**: True acoustic Doppler pitch shifting, directional horn amplitude modulation, and internal cabinet enclosure filtering.
+- **Speed Modes**: `Chorale` (Slow slow-motion swirl), `Tremolo` (Fast vibrato tremolo), and `Brake` (Motor stopped).
+- **Interactive RPM Visualizer**: Click and drag directly on the animated rotating horn/drum graphic to dynamically speed up or slow down the rotors with your mouse!
+- **Drive & Mix**: Integrated preamp tube drive and wet/dry blend.
+
+### 6.2 Vibrato & Drive
+- **Scanner Vibrato**: Models the 16-stage LC delay line and mechanical rotating scanner disc found in Hammond consoles. Select from `V-1`, `V-2`, `V-3` (pure vibrato) or `C-1`, `C-2`, `C-3` (vibrato mixed with dry signal for rich chorus).
+- **Tube Drive & Mix**: Asymmetrical vacuum-tube saturation modeling, ranging from subtle analog warmth to aggressive overdriven growl.
+
+### 6.3 Stereo Delay
+- **Modes**: `Digital Stereo`, `Ping-Pong`, and `Tape Echo`.
+- **Controls**: `Time` (ms or synced beats), `Feedback` (repeats up to self-oscillation), `Tone` (high-frequency damping filter), and `Dly Mix`.
+
+### 6.4 Algorithmic Reverb
+Four meticulously voiced algorithmic reverb programs:
+1. **Cathedral Hall**: Majestic acoustic space with dense early reflections and long, lush tail.
+2. **Spring Tank**: Dual-spring electromechanical reverb with authentic metallic twang, acoustic chirp, and physical spring dispersion.
+3. **Studio Plate**: Smooth, dense, bright plate reverberation ideal for leads and solos.
+4. **Ambient Cloud**: Ethereal, shimmering reverb with integrated pitch-shifted delay loops and endless diffusion.
+- **Controls**: `Decay` (reverberation time), `Damp` (high-frequency decay absorption), `Room` (room size and early reflection spacing), and `Rev Mix`.
+
+---
+
+## 7. Master Section & Utilities
+
+- **Swell**: Models the traditional organ swell expression pedal, non-linearly scaling volume and brightness.
+- **Master Volume**: Overall output gain (-24 dB to +6 dB).
+- **Velocity Sensitivity (`VEL SENS`)**: Allows keyboard velocity to dynamically modulate initial attack amplitude and filter brightness (can be set to `0` for authentic non-velocity-sensitive organ behavior).
+- **Undo / Redo**: Instant multi-level undo/redo history tracking all drawbar, knob, and parameter modifications.
+- **MIDI Learn**: Click `MIDI Learn` (illuminating cyan), move any UI control, and move a physical hardware slider, knob, or pedal on your MIDI controller to instantly map them.
+
+---
+
+## 8. Factory Presets
+
+NeoOrgan ships with 20 handcrafted factory presets:
+1. **B3 Classic Gospel**: The definitive warm gospel organ (`88 8000 000`) with Leslie Chorale and gentle tube drive.
+2. **Jimmy's Groove**: Gritty jazz organ registration with fast 3rd harmonic percussion and tube drive.
+3. **Purple Rocker**: Hard rock organ with full plenum, saturated tube distortion, and screaming fast Leslie.
+4. **Green Onions**: Tight, staccato R&B drawbar setting with snappy key click and scanner chorus `C-3`.
+5. **Whiter Shade**: Melodic, soulful baroque-rock voicing with slow Leslie and spacious hall reverb.
+6. **House of the Rising**: Chilly, hypnotic transistor combo organ with bright reed bite and spring reverb.
+7. **Light My Fire**: Raw Vox Continental lead with Mixture IV and biting transistor vibrato.
+8. **In-A-Gadda-Da-Vida**: Heavy psychedelic organ with fuzzy tube drive and dark spring twang.
+9. **96 Tears Farfisa**: Punchy Farfisa Compact combo organ with repeating staccato percussion.
+10. **French Montmartre**: Nostalgic French *Orgue de Barbarie* street organ with crank speed and pneumatic bellows breathing.
+11. **Carnival Carousel**: Whimsical fairground carousel organ with wooden flue pipes and mechanical tracker knock.
+12. **Cathedral Majesty**: Grand pipe-organ registration with full plenum and immense cathedral reverberation.
+13. **Ethereal Shimmer**: Lush ambient pad using Ambient Cloud reverb and slow LFO drawbar modulation.
+14. **Harmonic Waves**: Polyrhythmic 16-LFO matrix patch with evolving harmonic waveshapes.
+15. **Cosmic Drone**: Deep sub-octave drone with sweeping resonant filter and ping-pong delay.
+16. **Meditative Flutes**: Soft, serene church flutes with delicate spring tank ambience.
+17. **Prog Rock Solo**: Screaming lead organ with 2nd harmonic percussion and overdriven rotary speaker.
+18. **Ska Staccato**: Crisp, snappy British combo skank organ with sharp attack.
+19. **Dream Sequence**: Ambient cloud soundscape with shifting additive partials.
+20. **Neo Cyber Organ**: Futuristic additive organ with dynamic spectral morphing and tempo-synced filter modulation.
+
+---
+
+## 9. MIDI Implementation & Automation
+
+All primary parameters can be automated via host DAW automation or mapped via MIDI Learn.
+
+| Default CC | Parameter | Description |
+|:---:|:---:|:---|
+| **CC 1** | Modulation Wheel | Swell / Modulation depth |
+| **CC 11** | Expression | Swell Pedal |
+| **CC 64** | Sustain Pedal | Damper / Rotor Brake toggle |
+| **CC 20** | Reverb Decay | Reverb time control |
+| **CC 21** | Key Click | Hammond key click level |
+| **CC 68** | Leslie Speed | Toggles between Chorale and Tremolo |
+
+---
+
+## 10. Technical Specifications
+
+- **Plugin Formats**: CLAP (CLAP 1.2.7), VST3 (JUCE 7.0), Standalone Application.
+- **Audio Architectures**: Stereo I/O, 44.1 kHz to 192 kHz sample rates supported.
+- **Internal Precision**: 32-bit floating point DSP throughout, with 64-bit precision internal oscillators and oversampled saturation stages.
+- **Zero Latency**: Pure algorithmic, instantaneous response suitable for live performance.
+
+---
+*NeoOrgan by mtyas — Released under GPLv3.*

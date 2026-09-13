@@ -1,0 +1,26 @@
+# Build directories
+build/
+bin/
+out/
+CMakeFiles/
+CMakeCache.txt
+
+# Local libraries / NTFS junctions
+libs/
+
+# IDE files
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+*.sln.docstates
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# CMake generated files
+*.cmake
+!CMakeLists.txt
+cmake-build-*/
