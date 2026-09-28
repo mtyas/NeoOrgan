@@ -3,121 +3,146 @@
 **A Next-Generation Multi-Engine Organ & Additive Synthesizer**  
 *Created by [mtyas](https://github.com/mtyas)*
 
-![NeoOrgan Hammond B3](docs/screenshots/neoorgan_hammond_contour.png)
-
-NeoOrgan is an expressive, multi-paradigm virtual organ and additive synthesizer plugin. Built on modern C++20 and the JUCE / CLAP frameworks, NeoOrgan combines meticulous physical and circuit modeling of classic vintage organs with cutting-edge additive synthesis and deep harmonic modulation.
-
-Whether you need the authentic grit and swirling Leslie rotor of a classic 1960s **Hammond B3**, the piercing transistor bite of a **Vox Continental**, the raw surf-rock punch of a **Farfisa Compact**, the mechanical nostalgia of a 19th-century French pneumatic **Barrel Organ**, or lush evolving soundscapes from the **Neo Spectral** additive engine, NeoOrgan delivers rich organic character and unprecedented sonic flexibility.
-
----
-
-## Key Features
-
-### 1. Five Distinct Sound Engines
-- **Hammond B3 Tonewheel Organ**: Authentic 91-tonewheel generator modeling, adjustable contact key click (mechanical transient bounce), vintage tonewheel crosstalk/leakage, and classic touch-response harmonic percussion (2nd/3rd harmonics, normal/soft volume, fast/slow decay).
-- **Vox Continental Combo Organ**: Transistor divider engine faithfully recreating the iconic British combo organ sound, featuring drawbar wave blending between mellow sinusoids (*Flute*) and bright filtered pulse waves (*Reed*), Mixture IV multi-rank slider, and classic transistor vibrato.
-- **Farfisa Compact Combo Organ**: Italian transistor organ emulation with rocker voice tabs (`Bass 16'`, `Strings 16'`, `Flute 8'`, `Oboe 8'`, `Trumpet 8'`, `Strings 8'`, `Clarion 4'`), Multi-Tone Booster circuit, and syncable repeating percussion.
-- **French Mechanical Barrel Organ (*Orgue de Barbarie*)**: Physical pneumatic simulation of fairground and street barrel organs. Features interactive hand-crank speed, pneumatic bellows pressure sag under heavy polyphonic chords, realistic wooden flue and brass reed pipe mixtures, mechanical tracker knock transients, and pneumatic tremulant.
-- **Neo Spectral Additive Synthesizer**: Modern 16-harmonic additive engine with real-time harmonic spectral morphing, stereo harmonic spread, spectral tilt, resonant multi-mode ladder filter (LP, BP, HP), dedicated filter envelope, and tempo-syncable filter LFO.
-
-![NeoOrgan 16-LFO Matrix](docs/screenshots/neoorgan_hammond_lfo.png)
-
-### 2. Dual-Mode Harmonic Console
-- **Interactive Harmonic Contour Canvas**: A 16-harmonic drawbar interface with a continuous Bezier curve overlay. Click and drag individual drawbars (0–8 scale) or effortlessly sketch complex harmonic curves directly across the canvas. Includes instant harmonic templates (*Sine 8'*, *Classic 888*, *Full Plenum*, *Odd/Hollow*, *Bell Shimmer*, *Saw Slope*, *Smooth*, *Random*, *Clear*).
-- **16-Tonewheel LFO Modulation Matrix**: Every single harmonic drawbar possesses its own dedicated modulation LFO. Assign Sine, Triangle, Saw, Square, or Sample & Hold waveforms to individual harmonics. Supports tempo sync, polyrhythmic free rates, global phase offsets (90° quadrature, 360° circular spread), and authentic bipolar modulation with intelligent zero-clamping.
-
-### 3. Studio-Grade FX Rack
-- **Dual-Rotor Leslie Speaker**: Physics-based acoustic simulation of rotating high-frequency horn and low-frequency bass drum. Models mechanical motor acceleration/inertia, directional Doppler pitch shifting, amplitude modulation, and cabinet acoustic reflections. Features *Chorale (Slow)*, *Tremolo (Fast)*, and *Brake (Stop)* modes with an interactive visualizer: **click and drag the spinning rotor visualizer to dynamically manipulate motor speed on the fly!**
-- **Vintage Vibrato / Chorus & Tube Drive**: Meticulous Hammond scanner vibrato delay line modeling (`V-1`, `V-2`, `V-3`, `C-1`, `C-2`, `C-3`) alongside warm, asymmetrical vacuum tube drive.
-- **Stereo Delay**: Tempo-synchronized or free stereo cross/ping-pong delay with tone damping and feedback saturation.
-- **4-Mode Algorithmic Reverb**:
-  - **Cathedral Hall**: Grand sacred space with lush diffusion and cavernous decay.
-  - **Spring Tank**: Vintage dual-spring electromechanical reverb tank with characteristic metallic chirp, dispersion, and boing.
-  - **Studio Plate**: Dense, shimmering plate reverb inspired by vintage EMT units.
-  - **Ambient Cloud**: Expansive ethereal reverberation with integrated shimmer pitch delay and boundless diffusion.
-
-### 4. Workflow & Performance
-- **20 Curated Factory Presets**: Covering gospel, jazz, rock, psychedelic, carnival, street fair, ambient, and modern synth patches.
-- **User Preset Management**: Save, load, and manage custom user patches in clean JSON format.
-- **Full MIDI Learn**: Assign hardware knobs, faders, and expression pedals to any parameter via one-click MIDI learn.
-- **Comprehensive Undo / Redo**: 64-step history stack with full undo/redo support.
-- **Cross-Platform & Format Support**: Native **CLAP**, **VST3**, and **Standalone** application for Windows, macOS, and Linux (plus **AU** on macOS).
+[![Presets](https://img.shields.io/badge/Presets-20%20Curated%20Factory-purple.svg?style=for-the-badge)](docs/MANUAL.md#factory-presets)
+[![Latest Release](https://img.shields.io/github/v/release/mtyas/NeoOrgan?color=brightgreen&label=Download%20Release&style=for-the-badge)](https://github.com/mtyas/NeoOrgan/releases/latest)
+[![Formats](https://img.shields.io/badge/Formats-VST3_%7C_CLAP_%7C_AU_%7C_Standalone-green.svg?style=for-the-badge)](https://github.com/free-audio/clap)
+[![License](https://img.shields.io/badge/License-GPL_3.0-lightgrey.svg?style=for-the-badge)](LICENSE)
+[![Support on Ko-fi](https://img.shields.io/badge/Ko--fi-Support%20My%20Work-ff5e5b?logo=ko-fi&logoColor=white&style=for-the-badge)](https://ko-fi.com/mtyas)
 
 ---
 
-## Gallery
+> ### ⚡ Quick Action & Links
+> - [📥 **Download Pre-Built Binaries (Windows / macOS / Linux)**](https://github.com/mtyas/NeoOrgan/releases/latest)
+> - [📖 **Read Complete User Manual (`docs/MANUAL.md`)**](docs/MANUAL.md)
+> - [🎛️ **Studio Ecosystem Routing (Pairs Well With)**](#-pairs-well-with-studio-ecosystem-synergy)
 
-| Hammond B3 (Harmonic Contour) | 16-Tonewheel LFO Matrix |
+---
+
+## 🎶 Sonic Character & Overview
+
+From the grit and swirling Doppler rotation of a classic 1960s **Hammond B3**, the piercing psychedelic transistor bite of a **Vox Continental**, and the raw surf-rock punch of an Italian **Farfisa Compact**, to the nostalgic mechanical clatter of a 19th-century French pneumatic **Barrel Organ** and the modern crystalline soundscapes of the **Neo Spectral** additive engine, **NeoOrgan** brings five centuries of organ history and futuristic synthesis into a unified virtual instrument.
+
+Built with modern C++20 and JUCE 8, NeoOrgan goes far beyond static sample playback. Every engine models the physical, electrical, and pneumatic reality of its source: mechanical key click bounces, scanner vibrato delay networks, vacuum tube saturation, and realistic air pressure physics.
+
+---
+
+## 🌟 Innovation Spotlight: Standout Breakthroughs
+
+> [!IMPORTANT]
+> ### 🎪 French Mechanical Barrel Organ (*Orgue de Barbarie*)
+> Most virtual organ plugins restrict themselves to standard electrical tonewheels and transistor combos. NeoOrgan models a rare, deeply characterful **physical air instrument**:
+> - **Pneumatic Bellows Pressure Sag**: Unlike electric tonewheels which produce infinite stable power, a mechanical barrel organ relies on a hand-cranked pneumatic bellows. When you strike dense 10-note chords, air rushes through dozens of pipes simultaneously, abruptly dropping the internal bellows pressure. This causes the pitch across all notes to sag naturally and the timbre to dynamically choke—recreating the fragile acoustic charm of vintage Parisian street organs and fairground carousels.
+> - **Mechanical Tracker Knock Transients**: Models the acoustic percussive impact of physical wooden levers and trackers knocking together as valves open and close.
+> - **Continuous Hand-Crank Momentum**: Manipulate virtual cranking speed in real time to introduce expressive mechanical wow, flutter, and pitch variation.
+
+> [!TIP]
+> ### 🎛️ Dual-Mode Harmonic Console & 16-Tonewheel LFO Matrix
+> Drawbars aren't just static sliders. NeoOrgan provides an **Interactive Harmonic Contour Canvas** where you can sketch continuous Bezier curves across all 16 harmonic partials. Furthermore, the **16-Tonewheel LFO Matrix** assigns an independent modulation oscillator to *every single drawbar*, enabling polyrhythmic harmonic movement, quadrature phase sweeps, and living timbral animation.
+
+---
+
+<p align="center">
+  <img src="docs/screenshots/neoorgan_hammond_contour.png" alt="NeoOrgan Hammond B3 Harmonic Canvas" width="100%">
+</p>
+
+---
+
+## 🎛️ Pairs Well With: Studio Ecosystem Synergy
+
+NeoOrgan is an integral member of the **MTYAS Audio Suite**, pairing seamlessly with modular MIDI sequencers and spectral multi-band splitters:
+
+```
+               +--------------------------------------+
+               |          MidiFlux (Sequencer)        |
+               | - Diatonic chord voicings & strum    |
+               | - Scale-locked harmonic progressions |
+               +-------------------+------------------+
+                                   | MIDI Note Stream
+                                   v
+               +--------------------------------------+
+               |          NeoOrgan (Multi-Engine)     |
+               | - B3 / Vox / Farfisa / Barrel / Neo  |
+               | - Dual-rotor Leslie Doppler speaker  |
+               +-------------------+------------------+
+                                   | Stereo Swirling Audio
+                                   v
+               +--------------------------------------+
+               |          OmniSplit (Audio FX)        |
+               | - Isolate Mid/Side stereo horn bloom |
+               | - Surgical mono bass rotor control   |
+               +--------------------------------------+
+```
+
+### 1. ✂️ NeoOrgan $\to$ OmniSplit (Rotary Speaker Mid/Side & Spatial Deconstruction)
+- **Why It Pairs**: The Leslie rotary speaker simulation produces a wide, swirling stereo Doppler field that is phase-modulated across the stereo spectrum. However, heavy stereo modulation on the low-frequency rotor can introduce phase cancellations and low-end mud in a dense club or studio mix.
+- **Workflow**: Route NeoOrgan's stereo output into **OmniSplit**. Activate OmniSplit's **Mid/Side Splitter** or **Phase / Spatial Splitter**:
+  - Keep the **Mid (In-Phase Mono)** channel clean and punchy, locking the organ's fundamental 16' and 8' tonewheel frequencies firmly in the center.
+  - Apply an independent tape saturator, stereo delay, or dimensional chorus exclusively to the **Side (Spatial Out-of-Phase)** rotary horn reflections. The result is a colossal stereo swirling bloom with zero low-end phase compromise.
+
+### 2. 🎹 MidiFlux $\to$ NeoOrgan (Organ Strumming & Generative Comping)
+- **Why It Pairs**: Organists rarely strike all notes of a chord simultaneously; they roll and strum notes to accentuate mechanical key click transients and drawbar harmonics.
+- **Workflow**: Place **MidiFlux** before NeoOrgan. Use MidiFlux's **Chord Generator** block with alternating **Strum Delay (15–35 ms)** and the **Scale Progression Sequencer** to feed natural gospel and jazz comping into NeoOrgan's Hammond B3 or Farfisa engine.
+
+---
+
+## 📸 Engine Tour & Visual Gallery
+
+| Hammond B3 (Harmonic Contour) | 16-Tonewheel LFO Modulation Matrix |
 |:---:|:---:|
 | ![Hammond Contour](docs/screenshots/neoorgan_hammond_contour.png) | ![LFO Matrix](docs/screenshots/neoorgan_hammond_lfo.png) |
+| *Iconic 91-tonewheel generator modeling, adjustable key-click bounce, and continuous Bezier harmonic drawbar canvas.* | *Dedicated tempo-syncable LFO per harmonic drawbar for evolving spectral animation and rhythmic phase sweeps.* |
 
-| Vox Continental | Farfisa Compact |
-|:---:|:---:|
-| ![Vox Continental](docs/screenshots/neoorgan_vox.png) | ![Farfisa Compact](docs/screenshots/neoorgan_farfisa.png) |
-
-| French Barrel Organ | Neo Spectral Synth |
+| French Mechanical Barrel Organ | Neo Spectral Additive Synthesizer |
 |:---:|:---:|
 | ![French Barrel Organ](docs/screenshots/neoorgan_barrel.png) | ![Neo Spectral](docs/screenshots/neoorgan_spectral.png) |
+| *Physical pneumatic bellows simulation with heavy-chord pressure sag, wooden tracker knock, and crank momentum.* | *16-harmonic modern additive synthesis engine with resonant ladder filter, envelope tracking, and stereo spread.* |
+
+| Vox Continental Combo | Farfisa Compact Combo |
+|:---:|:---:|
+| ![Vox Continental](docs/screenshots/neoorgan_vox.png) | ![Farfisa Compact](docs/screenshots/neoorgan_farfisa.png) |
+| *Classic British transistor divider organ with wave blending between Sine Flute and bright Reed pulses.* | *Italian vintage combo organ with Multi-Tone Booster circuit and syncable repeating percussion tabs.* |
 
 ---
 
-## Installation & Downloads
+## 📦 Downloads & Installation
 
-Pre-built binaries for Windows, macOS, and Linux are available on the [Releases](https://github.com/mtyas/NeoOrgan/releases) page.
+Pre-built binary packages for **Windows**, **macOS** (Universal), and **Linux** are available on the [**Releases Page**](https://github.com/mtyas/NeoOrgan/releases):
 
-### Plugin Paths:
-- **Windows**:
-  - CLAP: `C:\Program Files\Common Files\CLAP\NeoOrgan.clap`
-  - VST3: `C:\Program Files\Common Files\VST3\NeoOrgan.vst3`
-- **macOS**:
-  - CLAP: `/Library/Audio/Plug-Ins/CLAP/NeoOrgan.clap`
-  - VST3: `/Library/Audio/Plug-Ins/VST3/NeoOrgan.vst3`
-  - AU: `/Library/Audio/Plug-Ins/Components/NeoOrgan.component`
-- **Linux**:
-  - CLAP: `~/.clap/NeoOrgan.clap`
-  - VST3: `~/.vst3/NeoOrgan.vst3`
+| Format | Windows Destination | macOS Destination | Linux Destination |
+| :--- | :--- | :--- | :--- |
+| **VST3** | `C:\Program Files\Common Files\VST3\NeoOrgan.vst3` | `/Library/Audio/Plug-Ins/VST3/NeoOrgan.vst3` | `~/.vst3/NeoOrgan.vst3` |
+| **CLAP** | `C:\Program Files\Common Files\CLAP\NeoOrgan.clap` | `/Library/Audio/Plug-Ins/CLAP/NeoOrgan.clap` | `~/.clap/NeoOrgan.clap` |
+| **AU** | — | `/Library/Audio/Plug-Ins/Components/NeoOrgan.component` | — |
+| **Standalone** | Any directory (`NeoOrgan.exe`) | `/Applications/NeoOrgan.app` | `/usr/local/bin/NeoOrgan` |
 
 ---
 
-## Building from Source
+## ⚙️ Architecture & Engineering Specifications
 
-### Prerequisites
-- **CMake** 3.22 or higher
-- Modern C++20 compiler:
-  - **Windows**: Visual Studio 2022 (MSVC 19.30+)
-  - **macOS**: Xcode 14+ / Apple Clang
-  - **Linux**: GCC 11+ or Clang 13+ (and audio development libraries: `libasound2-dev libx11-dev libxinerama-dev libxext-dev libfreetype6-dev libgl1-mesa-dev`)
+- **C++20 & JUCE 8 Framework**: Fully vector-optimized DSP pipeline.
+- **Zero-Allocation Audio Thread**: Real-time memory safety ensures zero audio dropouts or buffer underruns at 32-sample buffer sizes.
+- **Full MIDI Learn & 64-Step History**: Right-click any parameter to bind to hardware MIDI faders; seamless undo/redo support.
 
-### Build Steps
+### Building from Source
 
 ```bash
 git clone --recursive https://github.com/mtyas/NeoOrgan.git
 cd NeoOrgan
-
 cmake -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --config Release -j
 ```
 
-The compiled binaries will be placed in `build/NeoOrgan_artefacts/Release/`.
-
 ---
 
-## User Manual
+## ☕ Support & Community
 
-For an in-depth guide to all features, engines, modulation matrices, drawbar registrations, and MIDI parameters, consult the [Comprehensive User Manual](docs/MANUAL.md).
-
----
-
-## Support & Donations
-
-To support my work and encourage me to do more, please consider leaving a tip at [https://ko-fi.com/mtyas](https://ko-fi.com/mtyas).
+If NeoOrgan inspires your music, please consider supporting ongoing development:
 
 [![Support on Ko-fi](https://img.shields.io/badge/Ko--fi-Support%20My%20Work-ff5e5b?logo=ko-fi&logoColor=white)](https://ko-fi.com/mtyas)
 
 ---
 
-## License
+## 📄 License
 
-NeoOrgan is licensed under the **GPLv3 License**.
-
-*Designed and developed by Matthew Tyas ([mtyas](https://github.com/mtyas)).*
+NeoOrgan is licensed under the **GPLv3 License**.  
+Crafted by **Matthew Tyas** ([mtyas](https://github.com/mtyas)).
