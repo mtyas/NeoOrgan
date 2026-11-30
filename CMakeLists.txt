@@ -37,7 +37,12 @@ else()
     FetchContent_MakeAvailable(clap-juce-extensions)
 endif()
 
+option(NEOORGAN_BUILD_LV2 "Build the LV2 plugin" ON)
+
 set(PLUGIN_FORMATS VST3 Standalone)
+if(NEOORGAN_BUILD_LV2)
+    list(APPEND PLUGIN_FORMATS LV2)
+endif()
 if(APPLE)
     list(APPEND PLUGIN_FORMATS AU)
 endif()
@@ -54,6 +59,7 @@ juce_add_plugin(NeoOrgan
     PLUGIN_CODE NOrg
     FORMATS ${PLUGIN_FORMATS}
     PRODUCT_NAME "NeoOrgan"
+    LV2URI "urn:mtyas:plugins:neoorgan"
 )
 
 target_sources(NeoOrgan PRIVATE
