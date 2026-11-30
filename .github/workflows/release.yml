@@ -132,9 +132,67 @@ jobs:
             NeoOrgan-*.zip
             NeoOrgan-*.tar.gz
 
+  build-arm64:
+    name: Build (Linux arm64 LV2)
+    runs-on: ubuntu-22.04
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install arm64 cross-build dependencies
+        run: |
+          sudo dpkg --add-architecture arm64
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            cmake \
+            ninja-build \
+            pkg-config \
+            crossbuild-essential-arm64 \
+            qemu-user-static \
+            libasound2-dev:arm64 \
+            libfreetype6-dev:arm64 \
+            libfontconfig1-dev:arm64 \
+            libx11-dev:arm64 \
+            libxext-dev:arm64 \
+            libxinerama-dev:arm64 \
+            libxcursor-dev:arm64 \
+            libxrandr-dev:arm64
+
+      - name: Configure CMake (Linux arm64)
+        run: |
+          cmake -B build-arm64 -G Ninja \
+            -DCMAKE_TOOLCHAIN_FILE=cmake/aarch64-linux-gnu.cmake \
+            -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build LV2 Plugin
+        run: |
+          cmake --build build-arm64 --target NeoOrgan_LV2 -j 4
+
+      - name: Package Artifacts (Linux arm64)
+        run: |
+          mkdir -p dist/package
+          find build-arm64/NeoOrgan_artefacts -name "NeoOrgan.lv2" -exec cp -R {} dist/package/ \;
+          cp README.md dist/package/
+          cp docs/MANUAL.md dist/package/
+          TAG_NAME="${{ github.ref_name }}"
+          if [[ -z "$TAG_NAME" || "$TAG_NAME" != v* ]]; then TAG_NAME="v1.0.0"; fi
+          TAR_NAME="NeoOrgan-${TAG_NAME}-Linux-arm64-LV2.tar.gz"
+          tar -czvf "${TAR_NAME}" -C dist/package .
+          echo "Created archive: ${TAR_NAME}"
+
+      - name: Upload Build Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: neoorgan-build-linux-arm64
+          path: |
+            NeoOrgan-*.tar.gz
+
   release:
     name: Create GitHub Release
-    needs: build
+    needs: [build, build-arm64]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -165,6 +223,7 @@ jobs:
             - **Windows (x64)**: `CLAP`, `VST3`, `LV2`, `Standalone` (`NeoOrgan-${{ github.ref_name }}-Windows-x64.zip`)
             - **macOS (Universal - Apple Silicon & Intel)**: `CLAP`, `VST3`, `AU`, `LV2`, `Standalone` (`NeoOrgan-${{ github.ref_name }}-macOS-Universal.zip`)
             - **Linux (x64)**: `CLAP`, `VST3`, `LV2`, `Standalone` (`NeoOrgan-${{ github.ref_name }}-Linux-x64.tar.gz`)
+            - **Linux (arm64)**: `LV2` (`NeoOrgan-${{ github.ref_name }}-Linux-arm64-LV2.tar.gz`)
 
             ### Features in v1.0.0
             - **5 Tonal Engines**: Hammond B3 Tonewheel, Vox Continental Combo, Farfisa Compact Combo with Booster, French Mechanical Barrel Organ (*Orgue de Barbarie*), and Neo Spectral Additive Synthesizer.
