@@ -1,5 +1,6 @@
 # Build directories
 build/
+build-arm64/
 bin/
 out/
 CMakeFiles/
@@ -23,4 +24,5 @@ Thumbs.db
 # CMake generated files
 *.cmake
 !CMakeLists.txt
+!cmake/*.cmake
 cmake-build-*/

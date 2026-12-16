@@ -1,0 +1,18 @@
+#!/bin/sh
+# pkg-config wrapper for aarch64 cross builds.
+#
+# NEOORGAN_ARM64_SYSROOT may point at a relocatable sysroot. When it is unset,
+# the standard Debian/Ubuntu multiarch layout is used.
+
+sysroot="${NEOORGAN_ARM64_SYSROOT:-/}"
+
+if [ "$sysroot" = "/" ]; then
+    PKG_CONFIG_SYSROOT_DIR="/"
+    PKG_CONFIG_LIBDIR="/usr/lib/aarch64-linux-gnu/pkgconfig:/usr/share/pkgconfig"
+else
+    PKG_CONFIG_SYSROOT_DIR="$sysroot"
+    PKG_CONFIG_LIBDIR="$sysroot/usr/lib/aarch64-linux-gnu/pkgconfig:$sysroot/usr/share/pkgconfig"
+fi
+
+export PKG_CONFIG_SYSROOT_DIR PKG_CONFIG_LIBDIR
+exec pkg-config "$@"

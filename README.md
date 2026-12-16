@@ -5,7 +5,7 @@
 
 [![Presets](https://img.shields.io/badge/Presets-20%20Curated%20Factory-purple.svg?style=for-the-badge)](docs/MANUAL.md#factory-presets)
 [![Latest Release](https://img.shields.io/github/v/release/mtyas/NeoOrgan?color=brightgreen&label=Download%20Release&style=for-the-badge)](https://github.com/mtyas/NeoOrgan/releases/latest)
-[![Formats](https://img.shields.io/badge/Formats-VST3_%7C_CLAP_%7C_AU_%7C_Standalone-green.svg?style=for-the-badge)](https://github.com/free-audio/clap)
+[![Formats](https://img.shields.io/badge/Formats-VST3_%7C_CLAP_%7C_AU_%7C_LV2_%7C_Standalone-green.svg?style=for-the-badge)](https://github.com/free-audio/clap)
 [![License](https://img.shields.io/badge/License-GPL_3.0-lightgrey.svg?style=for-the-badge)](LICENSE)
 [![Support on Ko-fi](https://img.shields.io/badge/Ko--fi-Support%20My%20Work-ff5e5b?logo=ko-fi&logoColor=white&style=for-the-badge)](https://ko-fi.com/mtyas)
 
@@ -113,6 +113,7 @@ Pre-built binary packages for **Windows**, **macOS** (Universal), and **Linux** 
 | **VST3** | `C:\Program Files\Common Files\VST3\NeoOrgan.vst3` | `/Library/Audio/Plug-Ins/VST3/NeoOrgan.vst3` | `~/.vst3/NeoOrgan.vst3` |
 | **CLAP** | `C:\Program Files\Common Files\CLAP\NeoOrgan.clap` | `/Library/Audio/Plug-Ins/CLAP/NeoOrgan.clap` | `~/.clap/NeoOrgan.clap` |
 | **AU** | — | `/Library/Audio/Plug-Ins/Components/NeoOrgan.component` | — |
+| **LV2** | `C:\Program Files\Common Files\LV2\NeoOrgan.lv2` | `/Library/Audio/Plug-Ins/LV2/NeoOrgan.lv2` | `~/.lv2/NeoOrgan.lv2` |
 | **Standalone** | Any directory (`NeoOrgan.exe`) | `/Applications/NeoOrgan.app` | `/usr/local/bin/NeoOrgan` |
 
 ---
@@ -131,6 +132,35 @@ cd NeoOrgan
 cmake -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --config Release -j
 ```
+
+The LV2 bundle is built alongside the other formats by default. To build just
+the LV2 target, or to disable it, use:
+
+```bash
+cmake --build build --target NeoOrgan_LV2 -j
+cmake -B build -DCMAKE_BUILD_TYPE=Release -DNEOORGAN_BUILD_LV2=OFF
+```
+
+#### Cross-compiling LV2 for Linux arm64
+
+On a Debian/Ubuntu host, install an arm64 cross toolchain and the arm64
+development packages, then use the provided toolchain file:
+
+```bash
+sudo dpkg --add-architecture arm64
+sudo apt-get install --no-install-recommends \
+  cmake ninja-build pkg-config crossbuild-essential-arm64 qemu-user-static \
+  libasound2-dev:arm64 libfreetype6-dev:arm64 libfontconfig1-dev:arm64 \
+  libx11-dev:arm64 libxext-dev:arm64 libxinerama-dev:arm64 \
+  libxcursor-dev:arm64 libxrandr-dev:arm64
+
+./scripts/build-arm64.sh
+```
+
+The script builds only `NeoOrgan_LV2` into `build-arm64/NeoOrgan_artefacts`.
+`qemu-user-static` is required because JUCE runs an LV2 manifest helper as part
+of the build. If you use a relocatable sysroot instead of the distro cross
+packages, set `NEOORGAN_ARM64_SYSROOT` to the sysroot root directory.
 
 ---
 
