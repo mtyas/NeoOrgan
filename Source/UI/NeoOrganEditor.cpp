@@ -46,9 +46,10 @@ void NeoOrganEditor::parameterChanged(const juce::String& parameterID, float new
 {
     if (parameterID == NeoOrganParams::model)
     {
-        juce::MessageManager::callAsync([this, m = static_cast<int>(newValue)]() {
-            modelControls.updateActiveModel(m);
-            header.repaint();
+        juce::MessageManager::callAsync([safe = juce::Component::SafePointer<NeoOrganEditor>(this), m = static_cast<int>(newValue)]() {
+            if (safe == nullptr) return; // the window was closed in the meantime
+            safe->modelControls.updateActiveModel(m);
+            safe->header.repaint();
         });
     }
 }

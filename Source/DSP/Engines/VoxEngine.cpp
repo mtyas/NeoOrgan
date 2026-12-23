@@ -30,6 +30,7 @@ namespace NeoOrganDSP
             v.harmonicPhases.fill(0.0f);
 
             float freq = midiToFreq(i);
+            noteFreqs[static_cast<size_t>(i)] = freq;
             v.fluteFilter.setCutoff(freq * 1.8f, static_cast<float>(currentSampleRate));
             v.fluteFilter.reset();
         }
@@ -83,7 +84,7 @@ namespace NeoOrganDSP
     }
 
     void VoxEngine::renderNextBlock(float* outputL, float* outputR, int numSamples,
-                                    const juce::AudioProcessorValueTreeState& apvts)
+                                    const NeoOrganParams::RawParams& params)
     {
         // 16 Harmonic partials
         float harmonicGains[16];
@@ -94,15 +95,14 @@ namespace NeoOrganDSP
         }
         else
         {
-            const auto& harmIDs = NeoOrganParams::getHarmonicParamIDs();
             for (int h = 0; h < 16; ++h)
             {
-                harmonicGains[h] = apvts.getRawParameterValue(harmIDs[h])->load() / 8.0f;
+                harmonicGains[h] = params.harmonics[static_cast<size_t>(h)]->load() / 8.0f;
             }
         }
 
         // Mixture IV adds extra boost to harmonics 6, 7, 8, 11 (2 2/3', 2', 1 3/5', 1')
-        float gIV = apvts.getRawParameterValue(NeoOrganParams::voxMixtureIV)->load() / 8.0f;
+        float gIV = params.voxMixtureIV->load() / 8.0f;
         if (gIV > 0.001f)
         {
             harmonicGains[6]  += gIV * 0.4f;
@@ -125,11 +125,11 @@ namespace NeoOrganDSP
 
         const auto& harmRatios = NeoOrganParams::getHarmonicRatios();
 
-        float blend = apvts.getRawParameterValue(NeoOrganParams::voxWaveBlend)->load(); // 0: Flute (Sine), 1: Reed (Pulse)
-        float vibRate = apvts.getRawParameterValue(NeoOrganParams::voxVibratoRate)->load();
-        float vibDepth = apvts.getRawParameterValue(NeoOrganParams::voxVibratoDepth)->load() * 0.035f; // Pitch vibrato
-        bool bassBoost = apvts.getRawParameterValue(NeoOrganParams::voxBassBoost)->load() > 0.5f;
-        float velSens = apvts.getRawParameterValue(NeoOrganParams::velocitySens)->load();
+        float blend = params.voxWaveBlend->load(); // 0: Flute (Sine), 1: Reed (Pulse)
+        float vibRate = params.voxVibratoRate->load();
+        float vibDepth = params.voxVibratoDepth->load() * 0.035f; // Pitch vibrato
+        bool bassBoost = params.voxBassBoost->load() > 0.5f;
+        float velSens = params.velocitySens->load();
 
         const float invSampleRate = 1.0f / static_cast<float>(currentSampleRate);
         const float vibPhaseInc = TWO_PI * vibRate * invSampleRate;
@@ -164,7 +164,7 @@ namespace NeoOrganDSP
                     effectiveGain *= 1.6f;
                 }
 
-                float baseFreq = midiToFreq(note) * vibMod;
+                float baseFreq = noteFreqs[static_cast<size_t>(note)] * tuningRatio * vibMod;
 
                 float voiceSignal = 0.0f;
                 for (int h = 0; h < 16; ++h)
@@ -176,7 +176,8 @@ namespace NeoOrganDSP
                     if (harmFreq >= currentSampleRate * 0.48f) continue;
 
                     float inc = TWO_PI * harmFreq * invSampleRate;
-                    v.harmonicPhases[h] = std::fmod(v.harmonicPhases[h] + inc, TWO_PI);
+                    v.harmonicPhases[h] += inc;
+                    if (v.harmonicPhases[h] >= TWO_PI) v.harmonicPhases[h] -= TWO_PI;
 
                     float reed = pulseWave(v.harmonicPhases[h]);
                     float flute = std::sin(v.harmonicPhases[h]);

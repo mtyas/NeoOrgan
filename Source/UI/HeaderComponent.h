@@ -9,7 +9,7 @@ class HeaderComponent : public juce::Component
 {
 public:
     HeaderComponent(NeoOrganAudioProcessor& processorToUse);
-    ~HeaderComponent() override = default;
+    ~HeaderComponent() override;
 
     void paint(juce::Graphics& g) override;
     void resized() override;

@@ -3,9 +3,10 @@
 #include <juce_core/juce_core.h>
 #include <juce_audio_basics/juce_audio_basics.h>
 #include <juce_audio_processors/juce_audio_processors.h>
-#include <vector>
+#include <array>
 #include <atomic>
 #include <functional>
+#include <vector>
 
 struct MidiMapping
 {
@@ -14,11 +15,21 @@ struct MidiMapping
     int cc = 0;      // 0-127
 };
 
+/**
+ * Maps MIDI controllers to parameters.
+ *
+ * Every mapping is one atomic per parameter, so processMidiController() can run on the audio
+ * thread without locking, allocating or touching the disk. Saving the default map and telling the
+ * UI about changes happen in dispatchChanges(), which the processor calls from a timer.
+ */
 class MidiLearnManager
 {
 public:
     MidiLearnManager();
     ~MidiLearnManager() = default;
+
+    /** Connects to the plugin's parameters. Call once, before audio starts. */
+    void attach(juce::AudioProcessorValueTreeState& apvts);
 
     void startLearning(const juce::String& paramID);
     void cancelLearning();
@@ -37,6 +48,9 @@ public:
     // Called on audio thread or MIDI handler
     void processMidiController(const juce::MidiMessage& msg, juce::AudioProcessorValueTreeState& apvts);
 
+    // Called on the message thread: saves and reports anything that changed since last time
+    void dispatchChanges();
+
     void saveToXml(juce::XmlElement& xml) const;
     void loadFromXml(const juce::XmlElement& xml);
 
@@ -47,11 +61,23 @@ public:
     std::function<void()> onMappingsChanged;
 
 private:
-    mutable juce::CriticalSection lock;
-    std::vector<MidiMapping> mappings;
+    static constexpr int MAX_PARAMS = 512;
+    static constexpr int UNMAPPED = -1;
+
+    static int pack(int cc, int channel) noexcept { return channel * 128 + cc; }
+
+    int indexOf(const juce::String& paramID) const;
+    void store(const juce::String& paramID, int cc, int channel);
+
+    juce::AudioProcessorValueTreeState* attachedTo = nullptr;
+    std::vector<juce::RangedAudioParameter*> params;
+    std::array<std::atomic<int>, MAX_PARAMS> slots; // channel * 128 + cc, or UNMAPPED
+    std::vector<MidiMapping> pending;               // loaded before attach()
 
     std::atomic<bool> learningActive { false };
-    juce::String learningTargetParam;
+    std::atomic<int> learningTarget { -1 };
+    juce::String unresolvedTarget; // asked for before attach()
 
-    void notifyChanged();
+    std::atomic<bool> needsNotify { false };
+    std::atomic<bool> needsSave { false };
 };

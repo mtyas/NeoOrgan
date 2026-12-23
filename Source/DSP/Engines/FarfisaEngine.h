@@ -20,7 +20,7 @@ namespace NeoOrganDSP
         void allNotesOff() override;
 
         void renderNextBlock(float* outputL, float* outputR, int numSamples,
-                             const juce::AudioProcessorValueTreeState& apvts) override;
+                             const NeoOrganParams::RawParams& params) override;
 
         void setHarmonicGainsOverride(const float* gains) override { externalHarmonicGains = gains; }
         void setHostBpm(double bpm) override { hostBpm = bpm; }
@@ -50,6 +50,7 @@ namespace NeoOrganDSP
 
         std::array<FarfisaVoice, 128> voices;
         int activeNoteCount = 0;
+        std::array<float, 128> noteFreqs {};
 
         // Repeat percussion LFO
         float repeatPhase = 0.0f;

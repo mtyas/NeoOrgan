@@ -15,12 +15,15 @@ NeoOrganAudioProcessor::NeoOrganAudioProcessor()
         }
     }
 
+    midiLearn.attach(apvts);
     presetManager.initialize();
     undoHistory.reset(apvts.copyState());
+    startTimerHz(10);
 }
 
 NeoOrganAudioProcessor::~NeoOrganAudioProcessor()
 {
+    stopTimer();
     for (auto* param : getParameters())
     {
         if (auto* p = dynamic_cast<juce::AudioProcessorParameterWithID*>(param))
@@ -38,7 +41,20 @@ const juce::String NeoOrganAudioProcessor::getName() const
 bool NeoOrganAudioProcessor::acceptsMidi() const { return true; }
 bool NeoOrganAudioProcessor::producesMidi() const { return false; }
 bool NeoOrganAudioProcessor::isMidiEffect() const { return false; }
-double NeoOrganAudioProcessor::getTailLengthSeconds() const { return 3.0; }
+double NeoOrganAudioProcessor::getTailLengthSeconds() const
+{
+    // The reverb's decay, plus the delay repeating down to -60 dB
+    const auto value = [this](const juce::String& id) { return static_cast<double>(apvts.getRawParameterValue(id)->load()); };
+    double tail = 0.5;
+    if (value(NeoOrganParams::reverbMix) > 0.001)
+        tail += value(NeoOrganParams::reverbDecay);
+    if (value(NeoOrganParams::delayMix) > 0.001)
+    {
+        const double feedback = juce::jlimit(0.001, 0.95, value(NeoOrganParams::delayFeedback));
+        tail += juce::jmin(20.0, value(NeoOrganParams::delayTimeMs) * 0.001 * (1.0 + std::log(0.001) / std::log(feedback)));
+    }
+    return tail;
+}
 
 int NeoOrganAudioProcessor::getNumPrograms()
 {
@@ -92,17 +108,7 @@ void NeoOrganAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce
     // Clear output buffer
     buffer.clear();
 
-    // 1. Process MIDI messages
-    for (const auto metadata : midiMessages)
-    {
-        auto msg = metadata.getMessage();
-        // Check for MIDI learn controller mapping
-        midiLearn.processMidiController(msg, apvts);
-        // Process synthesizer note/controller event
-        synth.handleMidiEvent(msg, apvts);
-    }
-
-    // 2. Query DAW Playhead / Transport for Tempo Sync
+    // 1. Query DAW Playhead / Transport for Tempo Sync
     NeoOrganDSP::PlayheadInfo playheadInfo;
     if (auto* playHead = getPlayHead())
     {
@@ -116,23 +122,31 @@ void NeoOrganAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce
         }
     }
 
-    // 3. Synthesize audio
-    synth.renderBlock(buffer, apvts, playheadInfo);
-
-    // 3. Debounce parameter snapshots for Undo/Redo (~300ms after last parameter adjustment)
-    if (parametersChangedSinceLastSnapshot.load(std::memory_order_relaxed))
+    // 2. Synthesize audio, stopping at each MIDI event so notes start on their exact sample
+    const int numSamples = buffer.getNumSamples();
+    synth.beginBlock(numSamples, apvts, playheadInfo);
+    for (const auto metadata : midiMessages)
     {
-        juce::uint32 now = juce::Time::getMillisecondCounter();
-        if (now - lastParamChangeTime > 300)
-        {
-            parametersChangedSinceLastSnapshot.store(false, std::memory_order_relaxed);
-            juce::MessageManager::callAsync([this]() {
-                if (!undoHistory.isPerforming())
-                {
-                    undoHistory.pushSnapshot(apvts.copyState());
-                }
-            });
-        }
+        synth.renderKeyboard(juce::jlimit(0, numSamples, metadata.samplePosition));
+
+        const auto msg = metadata.getMessage();
+        midiLearn.processMidiController(msg, apvts);
+        synth.handleMidiEvent(msg, apvts);
+    }
+    synth.renderKeyboard(numSamples);
+    synth.finishBlock(buffer);
+}
+
+void NeoOrganAudioProcessor::timerCallback()
+{
+    midiLearn.dispatchChanges();
+
+    // Take one undo snapshot ~300 ms after the last parameter adjustment
+    if (parametersChangedSinceLastSnapshot.load() && juce::Time::getMillisecondCounter() - lastParamChangeTime.load() > 300)
+    {
+        parametersChangedSinceLastSnapshot.store(false);
+        if (!undoHistory.isPerforming())
+            undoHistory.pushSnapshot(apvts.copyState());
     }
 }
 
@@ -141,7 +155,7 @@ void NeoOrganAudioProcessor::parameterChanged(const juce::String& parameterID, f
     juce::ignoreUnused(parameterID, newValue);
     if (!undoHistory.isPerforming())
     {
-        lastParamChangeTime = juce::Time::getMillisecondCounter();
+        lastParamChangeTime.store(juce::Time::getMillisecondCounter());
         parametersChangedSinceLastSnapshot.store(true, std::memory_order_relaxed);
     }
 }

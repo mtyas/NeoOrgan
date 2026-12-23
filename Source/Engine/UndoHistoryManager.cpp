@@ -91,8 +91,8 @@ void UndoHistoryManager::notifyChanged()
 {
     if (onHistoryChanged)
     {
-        juce::MessageManager::callAsync([this]() {
-            if (onHistoryChanged) onHistoryChanged();
+        juce::MessageManager::callAsync([weak = juce::WeakReference<UndoHistoryManager>(this)]() {
+            if (weak != nullptr && weak->onHistoryChanged) weak->onHistoryChanged();
         });
     }
 }

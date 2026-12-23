@@ -180,6 +180,9 @@ target_link_libraries(NeoOrganTests PRIVATE
 
 target_include_directories(NeoOrganTests PRIVATE Source)
 
+# The tests check with assert(), which a Release build would otherwise compile out
+target_compile_options(NeoOrganTests PRIVATE $<IF:$<CXX_COMPILER_ID:MSVC>,/UNDEBUG,-UNDEBUG>)
+
 # Screenshot Generation Utility (local dev utility)
 add_executable(NeoOrganScreenshots EXCLUDE_FROM_ALL
     Tools/GenerateScreenshots.cpp

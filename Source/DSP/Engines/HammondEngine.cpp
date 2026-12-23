@@ -186,7 +186,7 @@ namespace NeoOrganDSP
     }
 
     void HammondEngine::renderNextBlock(float* outputL, float* outputR, int numSamples,
-                                        const juce::AudioProcessorValueTreeState& apvts)
+                                        const NeoOrganParams::RawParams& params)
     {
         // 1. Read all 16 harmonic partial levels
         float harmonicGains[16];
@@ -197,22 +197,21 @@ namespace NeoOrganDSP
         }
         else
         {
-            const auto& harmIDs = NeoOrganParams::getHarmonicParamIDs();
             for (int h = 0; h < 16; ++h)
             {
-                float val = apvts.getRawParameterValue(harmIDs[h])->load();
+                float val = params.harmonics[static_cast<size_t>(h)]->load();
                 harmonicGains[h] = drawbarValueToGain(val);
             }
         }
 
         // Hammond specific parameters
-        float clickLevel = apvts.getRawParameterValue(NeoOrganParams::hammondKeyClick)->load();
-        float crosstalkLevel = apvts.getRawParameterValue(NeoOrganParams::hammondCrosstalk)->load() * 0.04f;
-        bool percEnable = apvts.getRawParameterValue(NeoOrganParams::hammondPercEnable)->load() > 0.5f;
-        int percHarmonic = static_cast<int>(apvts.getRawParameterValue(NeoOrganParams::hammondPercHarmonic)->load()); // 0: 2nd, 1: 3rd
-        int percDecay = static_cast<int>(apvts.getRawParameterValue(NeoOrganParams::hammondPercDecay)->load());       // 0: Slow, 1: Fast
-        int percVolume = static_cast<int>(apvts.getRawParameterValue(NeoOrganParams::hammondPercVolume)->load());     // 0: Soft, 1: Normal
-        float velSens = apvts.getRawParameterValue(NeoOrganParams::velocitySens)->load();
+        float clickLevel = params.hammondKeyClick->load();
+        float crosstalkLevel = params.hammondCrosstalk->load() * 0.04f;
+        bool percEnable = params.hammondPercEnable->load() > 0.5f;
+        int percHarmonic = static_cast<int>(params.hammondPercHarmonic->load()); // 0: 2nd, 1: 3rd
+        int percDecay = static_cast<int>(params.hammondPercDecay->load());       // 0: Slow, 1: Fast
+        int percVolume = static_cast<int>(params.hammondPercVolume->load());     // 0: Soft, 1: Normal
+        float velSens = params.velocitySens->load();
 
         // On genuine B3, when percussion is ON, Drawbar 9 (1', harmonic index 11) is disabled
         if (percEnable)
@@ -299,7 +298,7 @@ namespace NeoOrganDSP
                 {
                     sampleAcc += std::sin(wheelPhases[w]) * wGain;
                 }
-                wheelPhases[w] += wheelPhaseIncs[w];
+                wheelPhases[w] += wheelPhaseIncs[w] * tuningRatio;
                 if (wheelPhases[w] >= TWO_PI) wheelPhases[w] -= TWO_PI;
             }
 

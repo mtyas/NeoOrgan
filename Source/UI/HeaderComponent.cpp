@@ -83,6 +83,14 @@ HeaderComponent::HeaderComponent(NeoOrganAudioProcessor& processorToUse)
     updateUndoRedoButtons();
 }
 
+HeaderComponent::~HeaderComponent()
+{
+    // The processor outlives this editor: don't leave it calling into a deleted component
+    processor.getPresetManager().onPresetsChanged = nullptr;
+    processor.getUndoHistory().onHistoryChanged = nullptr;
+    processor.getMidiLearn().onMappingsChanged = nullptr;
+}
+
 void HeaderComponent::selectModel(int modelIndex)
 {
     if (auto* param = processor.getAPVTS().getParameter(NeoOrganParams::model))

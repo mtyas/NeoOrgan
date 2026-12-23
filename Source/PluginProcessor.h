@@ -8,7 +8,8 @@
 #include "Engine/PresetManager.h"
 
 class NeoOrganAudioProcessor : public juce::AudioProcessor,
-                               public juce::AudioProcessorValueTreeState::Listener
+                               public juce::AudioProcessorValueTreeState::Listener,
+                               private juce::Timer
 {
 public:
     NeoOrganAudioProcessor();
@@ -50,6 +51,8 @@ public:
     void parameterChanged(const juce::String& parameterID, float newValue) override;
 
 private:
+    void timerCallback() override;
+
     juce::AudioProcessorValueTreeState apvts;
     NeoOrganDSP::NeoOrganSynth synth;
     MidiLearnManager midiLearn;
@@ -57,7 +60,7 @@ private:
     PresetManager presetManager;
 
     std::atomic<bool> parametersChangedSinceLastSnapshot { false };
-    juce::uint32 lastParamChangeTime = 0;
+    std::atomic<juce::uint32> lastParamChangeTime { 0 };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(NeoOrganAudioProcessor)
 };

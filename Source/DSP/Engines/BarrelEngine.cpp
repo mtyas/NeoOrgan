@@ -34,6 +34,7 @@ namespace NeoOrganDSP
             p.releaseKnockSamples = 0.0f;
 
             float noteFreq = midiToFreq(i);
+            noteFreqs[static_cast<size_t>(i)] = noteFreq;
             // Wooden pipe acoustic body filter: rolls off harsh high frequencies with a warm wooden shelf
             p.woodBodyLPF.setCutoff(std::clamp(noteFreq * 2.8f, 250.0f, 6500.0f), static_cast<float>(currentSampleRate));
             p.woodBodyLPF.reset();
@@ -109,7 +110,7 @@ namespace NeoOrganDSP
     }
 
     void BarrelEngine::renderNextBlock(float* outputL, float* outputR, int numSamples,
-                                        const juce::AudioProcessorValueTreeState& apvts)
+                                        const NeoOrganParams::RawParams& params)
     {
         // Read 16 harmonic partial levels (from drawn canvas)
         float harmonicGains[16];
@@ -120,10 +121,9 @@ namespace NeoOrganDSP
         }
         else
         {
-            const auto& harmIDs = NeoOrganParams::getHarmonicParamIDs();
             for (int h = 0; h < 16; ++h)
             {
-                harmonicGains[h] = apvts.getRawParameterValue(harmIDs[h])->load() / 8.0f;
+                harmonicGains[h] = params.harmonics[static_cast<size_t>(h)]->load() / 8.0f;
             }
         }
         // Continuous block gain ramp: eliminates block-boundary clicks with 100% C0 continuity
@@ -140,13 +140,13 @@ namespace NeoOrganDSP
 
         const auto& harmRatios = NeoOrganParams::getHarmonicRatios();
 
-        float bellowsSagAmount = apvts.getRawParameterValue(NeoOrganParams::barrelBellowsSag)->load();
-        float crankSpeed = apvts.getRawParameterValue(NeoOrganParams::barrelCrankSpeed)->load();
-        float flueLevel = apvts.getRawParameterValue(NeoOrganParams::barrelFlueLevel)->load();
-        float reedLevel = apvts.getRawParameterValue(NeoOrganParams::barrelReedLevel)->load();
-        float valveNoise = apvts.getRawParameterValue(NeoOrganParams::barrelValveNoise)->load();
-        float tremulant = apvts.getRawParameterValue(NeoOrganParams::barrelTremulant)->load();
-        float velSens = apvts.getRawParameterValue(NeoOrganParams::velocitySens)->load();
+        float bellowsSagAmount = params.barrelBellowsSag->load();
+        float crankSpeed = params.barrelCrankSpeed->load();
+        float flueLevel = params.barrelFlueLevel->load();
+        float reedLevel = params.barrelReedLevel->load();
+        float valveNoise = params.barrelValveNoise->load();
+        float tremulant = params.barrelTremulant->load();
+        float velSens = params.velocitySens->load();
 
         const float invSampleRate = 1.0f / static_cast<float>(currentSampleRate);
         const float crankInc = TWO_PI * crankSpeed * invSampleRate;
@@ -155,7 +155,9 @@ namespace NeoOrganDSP
 
         // Target bellows air sag based on active voice count: each open pipe draws wind from reservoir
         float targetPressure = 1.0f - std::min(static_cast<float>(activeNoteCount) * 0.035f * bellowsSagAmount, 0.20f);
-        bellowsPressure += (targetPressure - bellowsPressure) * 0.015f;
+        // (~0.7 s time constant, whatever the block size)
+        bellowsPressure += (targetPressure - bellowsPressure)
+                         * (1.0f - std::exp(-static_cast<float>(numSamples) / (static_cast<float>(currentSampleRate) * 0.71f)));
 
         for (int s = 0; s < numSamples; ++s)
         {
@@ -198,7 +200,7 @@ namespace NeoOrganDSP
                     effectiveGain *= ((1.0f - velSens) + velSens * p.velocity);
                 }
 
-                float baseFreq = midiToFreq(note) * pitchSag;
+                float baseFreq = noteFreqs[static_cast<size_t>(note)] * tuningRatio * pitchSag;
 
                 float pipeSignal = 0.0f;
                 for (int h = 0; h < 16; ++h)
@@ -210,7 +212,8 @@ namespace NeoOrganDSP
                     if (harmFreq >= currentSampleRate * 0.48f) continue;
 
                     float inc = TWO_PI * harmFreq * invSampleRate;
-                    p.harmonicPhases[h] = std::fmod(p.harmonicPhases[h] + inc, TWO_PI);
+                    p.harmonicPhases[h] += inc;
+                    if (p.harmonicPhases[h] >= TWO_PI) p.harmonicPhases[h] -= TWO_PI;
                     float ph = p.harmonicPhases[h];
 
                     // Stopped Wooden Flue Pipe Model: produces odd overtones (1st, 3rd, 5th)

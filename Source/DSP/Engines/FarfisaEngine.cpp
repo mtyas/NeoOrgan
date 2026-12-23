@@ -28,6 +28,7 @@ namespace NeoOrganDSP
             v.currentGain = 0.0f;
             v.targetGain = 0.0f;
             v.harmonicPhases.fill(0.0f);
+            noteFreqs[static_cast<size_t>(i)] = midiToFreq(i);
             v.oboeBandpass.setCutoff(1800.0f, static_cast<float>(currentSampleRate));
             v.oboeBandpass.reset();
         }
@@ -83,16 +84,16 @@ namespace NeoOrganDSP
     }
 
     void FarfisaEngine::renderNextBlock(float* outputL, float* outputR, int numSamples,
-                                        const juce::AudioProcessorValueTreeState& apvts)
+                                        const NeoOrganParams::RawParams& params)
     {
         // 7 Voice Tabs
-        bool tabBass16    = apvts.getRawParameterValue(NeoOrganParams::farfisaBass16)->load() > 0.5f;
-        bool tabStrings16 = apvts.getRawParameterValue(NeoOrganParams::farfisaStrings16)->load() > 0.5f;
-        bool tabFlute8    = apvts.getRawParameterValue(NeoOrganParams::farfisaFlute8)->load() > 0.5f;
-        bool tabOboe8     = apvts.getRawParameterValue(NeoOrganParams::farfisaOboe8)->load() > 0.5f;
-        bool tabTrumpet8  = apvts.getRawParameterValue(NeoOrganParams::farfisaTrumpet8)->load() > 0.5f;
-        bool tabStrings8  = apvts.getRawParameterValue(NeoOrganParams::farfisaStrings8)->load() > 0.5f;
-        bool tabClarion4  = apvts.getRawParameterValue(NeoOrganParams::farfisaClarion4)->load() > 0.5f;
+        bool tabBass16    = params.farfisaBass16->load() > 0.5f;
+        bool tabStrings16 = params.farfisaStrings16->load() > 0.5f;
+        bool tabFlute8    = params.farfisaFlute8->load() > 0.5f;
+        bool tabOboe8     = params.farfisaOboe8->load() > 0.5f;
+        bool tabTrumpet8  = params.farfisaTrumpet8->load() > 0.5f;
+        bool tabStrings8  = params.farfisaStrings8->load() > 0.5f;
+        bool tabClarion4  = params.farfisaClarion4->load() > 0.5f;
 
         // If no tabs selected, fall back to Flute8 and Strings8
         if (!tabBass16 && !tabStrings16 && !tabFlute8 && !tabOboe8 && !tabTrumpet8 && !tabStrings8 && !tabClarion4)
@@ -110,10 +111,9 @@ namespace NeoOrganDSP
         }
         else
         {
-            const auto& harmIDs = NeoOrganParams::getHarmonicParamIDs();
             for (int h = 0; h < 16; ++h)
             {
-                harmonicGains[h] = apvts.getRawParameterValue(harmIDs[h])->load() / 8.0f;
+                harmonicGains[h] = params.harmonics[static_cast<size_t>(h)]->load() / 8.0f;
             }
         }
         // Continuous block gain ramp: eliminates block-boundary clicks with 100% C0 continuity
@@ -130,19 +130,19 @@ namespace NeoOrganDSP
 
         const auto& harmRatios = NeoOrganParams::getHarmonicRatios();
 
-        bool boosterOn = apvts.getRawParameterValue(NeoOrganParams::farfisaBooster)->load() > 0.5f;
-        float boostAmount = apvts.getRawParameterValue(NeoOrganParams::farfisaBoostAmount)->load();
-        bool repeatOn = apvts.getRawParameterValue(NeoOrganParams::farfisaRepeatEnable)->load() > 0.5f;
-        float repeatRate = apvts.getRawParameterValue(NeoOrganParams::farfisaRepeatRate)->load();
-        bool repeatSync = apvts.getRawParameterValue(NeoOrganParams::farfisaRepeatSync)->load() > 0.5f;
+        bool boosterOn = params.farfisaBooster->load() > 0.5f;
+        float boostAmount = params.farfisaBoostAmount->load();
+        bool repeatOn = params.farfisaRepeatEnable->load() > 0.5f;
+        float repeatRate = params.farfisaRepeatRate->load();
+        bool repeatSync = params.farfisaRepeatSync->load() > 0.5f;
         if (repeatSync)
         {
-            int rDiv = static_cast<int>(apvts.getRawParameterValue(NeoOrganParams::farfisaRepeatDiv)->load());
+            int rDiv = static_cast<int>(params.farfisaRepeatDiv->load());
             float beats = NeoOrganParams::getSyncDivisionBeats(rDiv);
             double bpm = (hostBpm > 20.0 && hostBpm < 400.0) ? hostBpm : 120.0;
             repeatRate = static_cast<float>(bpm / (60.0 * beats));
         }
-        float velSens = apvts.getRawParameterValue(NeoOrganParams::velocitySens)->load();
+        float velSens = params.velocitySens->load();
 
         const float invSampleRate = 1.0f / static_cast<float>(currentSampleRate);
         const float repeatPhaseInc = TWO_PI * repeatRate * invSampleRate;
@@ -181,7 +181,7 @@ namespace NeoOrganDSP
                     effectiveGain *= ((1.0f - velSens) + velSens * v.velocity);
                 }
 
-                float baseFreq = midiToFreq(note);
+                const float baseFreq = noteFreqs[static_cast<size_t>(note)] * tuningRatio;
 
                 float voiceSignal = 0.0f;
                 for (int h = 0; h < 16; ++h)
@@ -193,7 +193,8 @@ namespace NeoOrganDSP
                     if (harmFreq >= currentSampleRate * 0.48f) continue;
 
                     float inc = TWO_PI * harmFreq * invSampleRate;
-                    v.harmonicPhases[h] = std::fmod(v.harmonicPhases[h] + inc, TWO_PI);
+                    v.harmonicPhases[h] += inc;
+                    if (v.harmonicPhases[h] >= TWO_PI) v.harmonicPhases[h] -= TWO_PI;
                     float ph = v.harmonicPhases[h];
 
                     float saw = 1.0f - (ph / PI);
