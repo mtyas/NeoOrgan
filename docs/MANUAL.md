@@ -227,6 +227,8 @@ Four meticulously voiced algorithmic reverb programs:
 
 ## 8. Factory Presets
 
+Click the preset name to open the list. Type to search in the names and models; click a star to mark a favourite, and **Favourites** to see only those. A click or the up and down keys load a preset while the list stays open, so you can try one after the other. Return, a double-click, Escape or a click outside close it.
+
 NeoOrgan ships with 20 handcrafted factory presets:
 1. **B3 Classic Gospel**: The definitive warm gospel organ (`88 8000 000`) with Leslie Chorale and gentle tube drive.
 2. **Jimmy's Groove**: Gritty jazz organ registration with fast 3rd harmonic percussion and tube drive.

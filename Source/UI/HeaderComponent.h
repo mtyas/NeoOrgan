@@ -3,6 +3,7 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "ABCompare.h"
+#include "PresetBox.h"
 
 class NeoOrganAudioProcessor;
 
@@ -24,7 +25,7 @@ private:
     std::vector<std::unique_ptr<juce::TextButton>> modelButtons;
 
     // Preset Controls
-    juce::ComboBox presetComboBox;
+    PresetBox presetComboBox { "NeoOrgan" };
     juce::TextButton prevPresetBtn { "<" };
     juce::TextButton nextPresetBtn { ">" };
     juce::TextButton presetMenuBtn { "Options" };
