@@ -106,6 +106,8 @@ namespace NeoOrganParams
         std::atomic<float>* hammondGears = nullptr;
         std::atomic<float>* barrelCharacter = nullptr;
         std::atomic<float>* cabinet = nullptr;
+        std::atomic<float>* ampModel = nullptr;
+        std::atomic<float>* springTank = nullptr;
         std::atomic<float>* presetKeys = nullptr;
         std::atomic<float>* presetKeyBase = nullptr;
         std::atomic<float>* mpe = nullptr;
@@ -216,6 +218,8 @@ namespace NeoOrganParams
             hammondGears = apvts.getRawParameterValue(NeoOrganParams::hammondGears);
             barrelCharacter = apvts.getRawParameterValue(NeoOrganParams::barrelCharacter);
             cabinet = apvts.getRawParameterValue(NeoOrganParams::cabinet);
+            ampModel = apvts.getRawParameterValue(NeoOrganParams::ampModel);
+            springTank = apvts.getRawParameterValue(NeoOrganParams::springTank);
             presetKeys = apvts.getRawParameterValue(NeoOrganParams::presetKeys);
             presetKeyBase = apvts.getRawParameterValue(NeoOrganParams::presetKeyBase);
             mpe = apvts.getRawParameterValue(NeoOrganParams::mpe);

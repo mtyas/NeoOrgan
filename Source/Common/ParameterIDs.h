@@ -229,6 +229,8 @@ namespace NeoOrganParams
     inline const juce::String hammondGears    = "hammond_gears";
     inline const juce::String barrelCharacter = "barrel_character";
     inline const juce::String cabinet         = "cabinet";
+    inline const juce::String ampModel        = "amp_model";
+    inline const juce::String springTank      = "spring_tank";
     inline const juce::String presetKeys      = "preset_keys";
     inline const juce::String presetKeyBase   = "preset_key_base";
     inline const juce::String mpe             = "mpe";
@@ -259,6 +261,18 @@ namespace NeoOrganParams
     inline const juce::StringArray& getCabinetNames()
     {
         static const juce::StringArray names { "No Cabinet", "Combo 1x12", "Stack 4x12", "Church PA", "Pocket Radio" };
+        return names;
+    }
+
+    inline const juce::StringArray& getAmpNames()
+    {
+        static const juce::StringArray names { "Organ Preamp", "Tweed Combo", "Clean Combo", "British Stack", "Transistor Amp" };
+        return names;
+    }
+
+    inline const juce::StringArray& getSpringNames()
+    {
+        static const juce::StringArray names { "Studio Tank", "Short Tank", "Long Tank", "Rattling Tank" };
         return names;
     }
 

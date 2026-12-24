@@ -330,6 +330,88 @@ struct ManualTests
         float a[] = { 0.1f, -0.7f, 0.3f }, b[] = { 0.2f, 0.4f, -0.1f };
         off.process(a, b, 3);
         check(a[1] == -0.7f && b[2] == -0.1f, "no cabinet changes nothing");
+        ampsAndSprings();
+    }
+
+    void ampsAndSprings()
+    {
+        // An organ-like chord of sines through each amplifier
+        const auto sine = [](double hz, float level, int n)
+        {
+            juce::AudioBuffer<float> x(2, n);
+            for (int i = 0; i < n; ++i) for (int ch = 0; ch < 2; ++ch) x.setSample(ch, i, level * static_cast<float>(std::sin(2.0 * juce::MathConstants<double>::pi * hz * i / rate)));
+            return x;
+        };
+        const auto through = [](int model, float drive, juce::AudioBuffer<float> x)
+        {
+            NeoOrganDSP::TubeDrive t;
+            t.prepare(rate, 512);
+            t.setModel(model);
+            t.setParameters(drive, 1.0f, 0.0f, static_cast<float>(rate));
+            float* const l = x.getWritePointer(0); float* const r = x.getWritePointer(1);
+            t.process(l, r, l, r, 1); // off, so the change of model is immediate
+            t.setParameters(drive, 1.0f, 1.0f, static_cast<float>(rate));
+            t.process(l, r, l, r, x.getNumSamples());
+            return x;
+        };
+        const auto rms = [](const juce::AudioBuffer<float>& x) { return x.getRMSLevel(0, x.getNumSamples() / 2, x.getNumSamples() / 2); };
+        const auto dB = [](float x) { return 20.0f * std::log10(std::max(1.0e-9f, x)); };
+        const auto chord = [&](float level) { auto x = sine(196.0, level, 22050); const auto y = sine(294.0, level, 22050), z = sine(392.0, level, 22050); for (int ch = 0; ch < 2; ++ch) { x.addFrom(ch, 0, y, ch, 0, 22050); x.addFrom(ch, 0, z, ch, 0, 22050); } return x; };
+        const float organSoft = dB(rms(through(0, 0.25f, chord(0.1f)))), organLoud = dB(rms(through(0, 0.8f, chord(0.2f))));
+        for (int model = 1; model <= 4; ++model)
+        {
+            const auto name = NeoOrganParams::getAmpNames()[model];
+            const float soft = dB(rms(through(model, 0.25f, chord(0.1f)))) - organSoft, loud = dB(rms(through(model, 0.8f, chord(0.2f)))) - organLoud;
+            check(std::abs(soft) < 4.0f && std::abs(loud) < 4.0f, name + " is about as loud as the organ's own preamp", juce::String(soft, 1) + " and " + juce::String(loud, 1) + " dB");
+            // Overtones grow with the drive
+            const auto quiet = through(model, 0.0f, sine(440.0, 0.1f, 22050)), hot = through(model, 1.0f, sine(440.0, 0.1f, 22050));
+            const float clean = tone(quiet, 1320.0) / tone(quiet, 440.0), dirty = tone(hot, 1320.0) / tone(hot, 440.0);
+            check(clean < 0.08f && dirty > 0.15f, name + " is clean at first and dirty when driven", "third harmonic " + juce::String(dB(clean), 0) + " and " + juce::String(dB(dirty), 0) + " dB");
+            // A high note driven hard: what folds back below it must be far down
+            const auto high = through(model, 0.7f, sine(4186.0, 0.2f, 44100));
+            float folded = 0.0f;
+            for (int h = 6; h < 22; ++h) { double f = std::fmod(4186.0 * h, rate); if (f > rate / 2) f = rate - f; if (f < 3800.0) folded = std::max(folded, tone(high, f)); }
+            check(dB(folded / tone(high, 4186.0)) < -34.0f, name + " hardly folds overtones back", juce::String(dB(folded / tone(high, 4186.0)), 0) + " dB");
+        }
+        {
+            // Changing the amplifier in the middle of a note
+            NeoOrganDSP::TubeDrive t;
+            t.prepare(rate, 512);
+            t.setParameters(0.5f, 0.6f, 1.0f, static_cast<float>(rate));
+            auto x = sine(220.0, 0.2f, 22050);
+            const auto steepest = [](const juce::AudioBuffer<float>& b) { float w = 0.0f; for (int i = 1; i < b.getNumSamples(); ++i) w = std::max(w, std::abs(b.getSample(0, i) - b.getSample(0, i - 1))); return w; };
+            float usual = 0.0f; // of the steadily playing amplifiers
+            for (int model = 0; model <= 4; ++model) usual = std::max(usual, steepest(through(model, 0.5f, x)));
+            for (int start = 0; start < 22050; start += 441)
+            {
+                t.setModel((start / 2205) % 5);
+                t.process(x.getReadPointer(0, start), x.getReadPointer(1, start), x.getWritePointer(0, start), x.getWritePointer(1, start), std::min(441, 22050 - start));
+            }
+            float worst = 0.0f;
+            for (int i = 1; i < 22050; ++i) worst = std::max(worst, std::abs(x.getSample(0, i) - x.getSample(0, i - 1)));
+            check(worst < usual * 1.5f, "changing the amplifier doesn't click", juce::String(worst / usual, 1) + " times the steepest amplifier's own waveform");
+        }
+        float lengths[4] {}, starts[4] {};
+        for (int tank = 0; tank < 4; ++tank)
+        {
+            NeoOrganDSP::ReverbEffect r;
+            r.prepare(rate, 512);
+            r.setMode(1);
+            r.setSpringTank(tank);
+            r.setParameters(3.0f, 0.3f, 0.7f, 1.0f);
+            const int n = 4 * 44100;
+            juce::AudioBuffer<float> x(2, n);
+            x.clear();
+            for (int i = 0; i < 40; ++i) for (int ch = 0; ch < 2; ++ch) x.setSample(ch, i, 0.5f);
+            for (int pos = 0; pos < n; pos += 512)
+                r.process(x.getReadPointer(0, pos), x.getReadPointer(1, pos), x.getWritePointer(0, pos), x.getWritePointer(1, pos), std::min(512, n - pos));
+            const float top = peak(x);
+            for (int i = 0; i < n; ++i) if (std::abs(x.getSample(0, i)) > top * 0.05f) { starts[tank] = static_cast<float>(i / rate); break; }
+            for (int i = n; --i >= 0;) if (std::abs(x.getSample(0, i)) > top * 0.01f) { lengths[tank] = static_cast<float>(i / rate); break; }
+            check(top > 0.02f && top < 1.0f && x.getMagnitude(n - 4410, 4410) < top * 0.02f, NeoOrganParams::getSpringNames()[tank] + " rings and dies away",
+                  "first echo " + juce::String(starts[tank] * 1000.0f, 0) + " ms, rings " + juce::String(lengths[tank], 2) + " s, peak " + juce::String(top, 2));
+        }
+        check(starts[1] < starts[0] && starts[2] > starts[0] && lengths[2] > lengths[1], "a longer tank answers later and rings longer");
     }
 
     void organs()

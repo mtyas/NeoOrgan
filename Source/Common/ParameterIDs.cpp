@@ -297,6 +297,8 @@ namespace NeoOrganParams
         params.push_back(std::make_unique<juce::AudioParameterInt>(juce::ParameterID(mpeBend, 2), "MPE Bend Range", 1, 96, 48));
         params.push_back(std::make_unique<juce::AudioParameterBool>(juce::ParameterID(rollPlay, 2), "Play Roll", false));
         params.push_back(std::make_unique<juce::AudioParameterBool>(juce::ParameterID(rollLoop, 2), "Loop Roll", true));
+        params.push_back(std::make_unique<juce::AudioParameterChoice>(juce::ParameterID(ampModel, 3), "Amplifier", getAmpNames(), 0));
+        params.push_back(std::make_unique<juce::AudioParameterChoice>(juce::ParameterID(springTank, 3), "Spring Tank", getSpringNames(), 0));
 
         return { params.begin(), params.end() };
     }

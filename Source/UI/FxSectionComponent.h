@@ -41,6 +41,7 @@ private:
     juce::Label tubeDriveLabel { {}, "TUBE DRIVE" };
     ParamSlider tubeMixSlider;
     juce::Label tubeMixLabel { {}, "TUBE MIX" };
+    ParamComboBox ampCombo, springCombo;
 
     // Delay Controls
     ParamComboBox delayModeCombo;
@@ -81,4 +82,5 @@ private:
 
     void setupKnobWithLabel(ParamSlider& slider, juce::Label& label, const juce::String& paramId, const juce::String& text);
     void updateDelaySyncVisibility();
+    void updateSpringList();
 };

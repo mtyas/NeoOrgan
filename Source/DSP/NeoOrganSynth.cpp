@@ -461,6 +461,7 @@ namespace NeoOrganDSP
         float tDrive = params.tubeDrive->load();
         float tTone  = params.tubeTone->load();
         float tMix   = params.tubeMix->load();
+        tubeDrive.setModel(static_cast<int>(params.ampModel->load()));
         tubeDrive.setParameters(tDrive, tTone, tMix, static_cast<float>(currentSampleRate));
         tubeDrive.process(engineBufferL.data(), engineBufferR.data(),
                           engineBufferL.data(), engineBufferR.data(), numSamples);
@@ -510,6 +511,7 @@ namespace NeoOrganDSP
         // 6. Algorithmic Reverb (with 4 selectable modes)
         int rMode = static_cast<int>(params.reverbMode->load());
         reverbEffect.setMode(rMode);
+        reverbEffect.setSpringTank(static_cast<int>(params.springTank->load()));
 
         float rDecay = params.reverbDecay->load();
         float rDamp  = params.reverbDamping->load();

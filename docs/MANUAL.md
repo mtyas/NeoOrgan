@@ -196,7 +196,8 @@ A comprehensive physical model of the classic dual-rotor speaker cabinet:
 
 ### 6.2 Vibrato & Drive
 - **Scanner Vibrato**: Models the 16-stage LC delay line and mechanical rotating scanner disc found in Hammond consoles. Select from `V-1`, `V-2`, `V-3` (pure vibrato) or `C-1`, `C-2`, `C-3` (vibrato mixed with dry signal for rich chorus).
-- **Tube Drive & Mix**: Asymmetrical vacuum-tube saturation modeling, ranging from subtle analog warmth to aggressive overdriven growl.
+- **Amplifier**: What the drive belongs to. **Organ Preamp** is the original. **Tweed Combo** is warm and sags when pushed, **Clean Combo** is scooped and glassy, **British Stack** is loud in the middle, and **Transistor Amp** stays clean until it suddenly doesn't. Add a loudspeaker with **Cabinet** on the Manuals & Cabinet page.
+- **Tube Drive & Mix**: From subtle analog warmth to an aggressive overdriven growl. The amplifier is only heard as far as **Tube Mix** is turned up.
 
 ### 6.3 Stereo Delay
 - **Modes**: `Digital Stereo`, `Ping-Pong`, and `Tape Echo`.
@@ -206,6 +207,7 @@ A comprehensive physical model of the classic dual-rotor speaker cabinet:
 Four meticulously voiced algorithmic reverb programs:
 1. **Cathedral Hall**: Majestic acoustic space with dense early reflections and long, lush tail.
 2. **Spring Tank**: Dual-spring electromechanical reverb with authentic metallic twang, acoustic chirp, and physical spring dispersion.
+   A second list picks the tank: **Studio** (the original), **Short** (two springs from a small combo), **Long** (three springs from a console, slow to answer and long to fade) or **Rattling** (cheap, wobbly and full of boing).
 3. **Studio Plate**: Smooth, dense, bright plate reverberation ideal for leads and solos.
 4. **Ambient Cloud**: Ethereal, shimmering reverb with integrated pitch-shifted delay loops and endless diffusion.
 - **Controls**: `Decay` (reverberation time), `Damp` (high-frequency decay absorption), `Room` (room size and early reflection spacing), and `Rev Mix`.
