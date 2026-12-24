@@ -58,9 +58,8 @@ enum class Unit { Percent, SignedPercent, Level, Plain, Hertz, Times, Metres, Se
 inline juce::String write(Unit unit, float v) {
     // Text rounded to `places`, never "-0.0"
     const auto number = [](float x, int places) {
-        const float step = std::pow(10.0f, static_cast<float>(places));
-        const float rounded = std::round(x * step) / step;
-        return places == 0 ? juce::String(juce::roundToInt(rounded)) : juce::String(rounded == 0.0f ? 0.0f : rounded, places);
+        const auto text = places == 0 ? juce::String(juce::roundToInt(x)) : juce::String(x, places);
+        return text.containsAnyOf("123456789") ? text : text.trimCharactersAtStart("-");
     };
     const auto sign = [&](float x, int places) { return (x > 0.0f && number(x, places).getFloatValue() != 0.0f ? "+" : "") + number(x, places); };
     switch (unit) {
