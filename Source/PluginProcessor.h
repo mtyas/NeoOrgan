@@ -54,13 +54,13 @@ public:
 
     /** From the keyboard on screen. Velocity 0 lets the key go. */
     void playKey(int note, float velocity);
-    void projectChanged() { updateHostDisplay(ChangeDetails().withNonParameterStateChanged(true)); }
+    void projectChanged() { updateHostDisplay(juce::AudioProcessorListener::ChangeDetails().withNonParameterStateChanged(true)); }
 
 private:
     // For undo. One listener for the whole plugin: JUCE's per-parameter lists allocate when a parameter
     // first changes, which may be on the audio thread.
     void audioProcessorParameterChanged(juce::AudioProcessor*, int, float) override;
-    void audioProcessorChanged(juce::AudioProcessor*, const ChangeDetails&) override {}
+    void audioProcessorChanged(juce::AudioProcessor*, const juce::AudioProcessorListener::ChangeDetails&) override {}
 
     void timerCallback() override;
 
