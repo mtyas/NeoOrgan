@@ -1,298 +1,261 @@
 #include "LookAndFeel.h"
 
+using L = NeoOrganLookAndFeel;
+
 NeoOrganLookAndFeel::NeoOrganLookAndFeel()
 {
     setColour(juce::ResizableWindow::backgroundColourId, getDarkBackground());
     setColour(juce::ComboBox::backgroundColourId, getCardBackground());
     setColour(juce::ComboBox::textColourId, getTextPrimary());
     setColour(juce::ComboBox::outlineColourId, getBorderColour());
-    setColour(juce::PopupMenu::backgroundColourId, getCardBackground());
+    setColour(juce::PopupMenu::backgroundColourId, getPanelBackground());
     setColour(juce::PopupMenu::textColourId, getTextPrimary());
+    setColour(juce::PopupMenu::headerTextColourId, getAccentGold());
     setColour(juce::PopupMenu::highlightedBackgroundColourId, getAccentGold().withAlpha(0.25f));
     setColour(juce::PopupMenu::highlightedTextColourId, getTextPrimary());
+    setColour(juce::TextButton::buttonColourId, getCardBackground());
+    setColour(juce::TextButton::buttonOnColourId, getAccentGold().withAlpha(0.35f));
+    setColour(juce::TextButton::textColourOffId, getTextSecondary());
+    setColour(juce::TextButton::textColourOnId, getTextPrimary());
+    setColour(juce::Slider::textBoxTextColourId, getTextSecondary());
+    setColour(juce::Slider::textBoxOutlineColourId, juce::Colours::transparentBlack);
+    setColour(juce::Slider::textBoxHighlightColourId, getAccentGold().withAlpha(0.4f));
+    setColour(juce::TextEditor::backgroundColourId, getWell());
+    setColour(juce::TextEditor::textColourId, getTextPrimary());
+    setColour(juce::TextEditor::highlightColourId, getAccentGold().withAlpha(0.4f));
+    setColour(juce::TextEditor::focusedOutlineColourId, getAccentGold());
+    setColour(juce::TextEditor::outlineColourId, getBorderColour());
+    setColour(juce::CaretComponent::caretColourId, getAccentGold());
+    setColour(juce::TooltipWindow::backgroundColourId, juce::Colour(0xff26292d));
+    setColour(juce::TooltipWindow::outlineColourId, juce::Colour(0xff4a4e54));
+    setColour(juce::TooltipWindow::textColourId, getTextPrimary());
+    setColour(juce::AlertWindow::backgroundColourId, getPanelBackground());
+    setColour(juce::AlertWindow::textColourId, getTextPrimary());
+    setColour(juce::AlertWindow::outlineColourId, getBorderColour());
 }
 
-void NeoOrganLookAndFeel::drawRotarySlider(juce::Graphics& g, int x, int y, int width, int height,
-                                           float sliderPosProportional, float rotaryStartAngle, float rotaryEndAngle,
-                                           juce::Slider& slider)
+void NeoOrganLookAndFeel::drawPanel(juce::Graphics& g, juce::Rectangle<int> area, const juce::String& title)
 {
-    juce::ignoreUnused(slider);
-    auto bounds = juce::Rectangle<int>(x, y, width, height).toFloat().reduced(3.0f);
-    auto radius = juce::jmin(bounds.getWidth(), bounds.getHeight()) * 0.5f;
-    auto center = bounds.getCentre();
-    auto toAngle = rotaryStartAngle + sliderPosProportional * (rotaryEndAngle - rotaryStartAngle);
-
-    // 1. Outer track background arc
-    float trackRadius = radius - 3.0f;
-    juce::Path bgArc;
-    bgArc.addCentredArc(center.x, center.y, trackRadius, trackRadius, 0.0f, rotaryStartAngle, rotaryEndAngle, true);
-    g.setColour(juce::Colour(0xff1f242d));
-    g.strokePath(bgArc, juce::PathStrokeType(4.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
-
-    // 2. Active illuminated value arc
-    if (sliderPosProportional > 0.005f)
-    {
-        juce::Path activeArc;
-        activeArc.addCentredArc(center.x, center.y, trackRadius, trackRadius, 0.0f, rotaryStartAngle, toAngle, true);
-        g.setColour(getAccentGold());
-        g.strokePath(activeArc, juce::PathStrokeType(4.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
-    }
-
-    // 3. Vintage Bakelite Fluted Skirt (Outer Ring)
-    float skirtRadius = radius - 7.0f;
-    g.setColour(juce::Colour(0xff0d0e12));
-    g.fillEllipse(center.x - skirtRadius, center.y - skirtRadius, skirtRadius * 2.0f, skirtRadius * 2.0f);
-    g.setColour(juce::Colour(0xff333a48));
-    g.drawEllipse(center.x - skirtRadius, center.y - skirtRadius, skirtRadius * 2.0f, skirtRadius * 2.0f, 1.2f);
-
-    // 4. Knob Cap Body (Brushed Nickel / Slate Metallic)
-    float capRadius = skirtRadius - 4.5f;
-    juce::ColourGradient capGrad(juce::Colour(0xff3a404d), center.x - capRadius * 0.5f, center.y - capRadius * 0.5f,
-                                juce::Colour(0xff181a20), center.x + capRadius, center.y + capRadius, true);
-    g.setGradientFill(capGrad);
-    g.fillEllipse(center.x - capRadius, center.y - capRadius, capRadius * 2.0f, capRadius * 2.0f);
-
-    // Aluminum center inlay disc
-    float inlayRadius = capRadius * 0.55f;
-    juce::ColourGradient inlayGrad(juce::Colour(0xff64748b), center.x, center.y - inlayRadius,
-                                  juce::Colour(0xff334155), center.x, center.y + inlayRadius, false);
-    g.setGradientFill(inlayGrad);
-    g.fillEllipse(center.x - inlayRadius, center.y - inlayRadius, inlayRadius * 2.0f, inlayRadius * 2.0f);
-    g.setColour(juce::Colour(0xff94a3b8).withAlpha(0.6f));
-    g.drawEllipse(center.x - inlayRadius, center.y - inlayRadius, inlayRadius * 2.0f, inlayRadius * 2.0f, 0.8f);
-
-    // 5. Crisp Indicator Pointer Line
-    juce::Path pointer;
-    float pW = 2.5f;
-    float pLen = capRadius - 2.0f;
-    pointer.addRoundedRectangle(-pW * 0.5f, -capRadius + 1.5f, pW, pLen, 1.0f);
-    pointer.applyTransform(juce::AffineTransform::rotation(toAngle).translated(center.x, center.y));
-    g.setColour(getTextPrimary());
-    g.fillPath(pointer);
-}
-
-void NeoOrganLookAndFeel::drawLinearSlider(juce::Graphics& g, int x, int y, int width, int height,
-                                           float sliderPos, float minSliderPos, float maxSliderPos,
-                                           const juce::Slider::SliderStyle style, juce::Slider& slider)
-{
-    juce::ignoreUnused(minSliderPos, maxSliderPos, style);
-
-    if (slider.isVertical())
-    {
-        auto trackX = x + width * 0.5f - 2.5f;
-        auto trackW = 5.0f;
-        auto trackH = height - 12.0f;
-        auto trackY = y + 6.0f;
-
-        // Recessed slot track
-        g.setColour(juce::Colour(0xff0b0d10));
-        g.fillRoundedRectangle(trackX, trackY, trackW, trackH, 2.5f);
-        g.setColour(getBorderColour().withAlpha(0.8f));
-        g.drawRoundedRectangle(trackX, trackY, trackW, trackH, 2.5f, 1.0f);
-
-        // Fader Thumb
-        float thumbW = width - 8.0f;
-        float thumbH = 20.0f;
-        float thumbX = x + 4.0f;
-        float thumbY = sliderPos - thumbH * 0.5f;
-
-        // Thumb shadow
-        g.setColour(juce::Colours::black.withAlpha(0.5f));
-        g.fillRoundedRectangle(thumbX, thumbY + 2.0f, thumbW, thumbH, 3.0f);
-
-        // Thumb bevel
-        juce::ColourGradient thumbGrad(juce::Colour(0xff3d4352), thumbX, thumbY,
-                                      juce::Colour(0xff1e222b), thumbX, thumbY + thumbH, false);
-        g.setGradientFill(thumbGrad);
-        g.fillRoundedRectangle(thumbX, thumbY, thumbW, thumbH, 3.0f);
-        g.setColour(getAccentGold().withAlpha(0.8f));
-        g.drawRoundedRectangle(thumbX, thumbY, thumbW, thumbH, 3.0f, 1.2f);
-
-        // Center indicator groove
-        g.setColour(getAccentGold());
-        g.drawLine(thumbX + 4.0f, thumbY + thumbH * 0.5f, thumbX + thumbW - 4.0f, thumbY + thumbH * 0.5f, 2.0f);
-    }
-    else
-    {
-        auto trackY = y + height * 0.5f - 2.5f;
-        auto trackW = width - 12.0f;
-        auto trackX = x + 6.0f;
-        auto trackH = 5.0f;
-
-        g.setColour(juce::Colour(0xff0b0d10));
-        g.fillRoundedRectangle(trackX, trackY, trackW, trackH, 2.5f);
-        g.setColour(getBorderColour().withAlpha(0.8f));
-        g.drawRoundedRectangle(trackX, trackY, trackW, trackH, 2.5f, 1.0f);
-
-        float thumbW = 18.0f;
-        float thumbH = height - 8.0f;
-        float thumbX = sliderPos - thumbW * 0.5f;
-        float thumbY = y + 4.0f;
-
-        juce::ColourGradient thumbGrad(juce::Colour(0xff3d4352), thumbX, thumbY,
-                                      juce::Colour(0xff1e222b), thumbX, thumbY + thumbH, false);
-        g.setGradientFill(thumbGrad);
-        g.fillRoundedRectangle(thumbX, thumbY, thumbW, thumbH, 3.0f);
-        g.setColour(getAccentGold());
-        g.drawRoundedRectangle(thumbX, thumbY, thumbW, thumbH, 3.0f, 1.2f);
-    }
-}
-
-void NeoOrganLookAndFeel::drawButtonBackground(juce::Graphics& g, juce::Button& button, const juce::Colour& backgroundColour,
-                                               bool shouldDrawButtonAsHighlighted, bool shouldDrawButtonAsDown)
-{
-    auto bounds = button.getLocalBounds().toFloat().reduced(1.0f);
-    auto col = backgroundColour;
-
-    if (shouldDrawButtonAsDown)
-        col = col.brighter(0.25f);
-    else if (shouldDrawButtonAsHighlighted)
-        col = col.brighter(0.12f);
-
-    juce::ColourGradient bgGrad(col.brighter(0.15f), bounds.getX(), bounds.getY(),
-                               col.darker(0.3f), bounds.getX(), bounds.getBottom(), false);
-    g.setGradientFill(bgGrad);
-    g.fillRoundedRectangle(bounds, 4.0f);
-
-    g.setColour(shouldDrawButtonAsHighlighted ? getAccentGold() : getBorderColour());
-    g.drawRoundedRectangle(bounds, 4.0f, 1.2f);
-}
-
-void NeoOrganLookAndFeel::drawToggleButton(juce::Graphics& g, juce::ToggleButton& button,
-                                          bool shouldDrawButtonAsHighlighted, bool shouldDrawButtonAsDown)
-{
-    juce::ignoreUnused(shouldDrawButtonAsDown);
-    auto bounds = button.getLocalBounds().toFloat().reduced(2.0f);
-    bool isOn = button.getToggleState();
-
-    // Authentic Vintage Rocker Switch Tab Design (like classic Farfisa / Hammond tabs)
-    float tabW = 28.0f;
-    float tabH = bounds.getHeight() - 4.0f;
-    float tabX = bounds.getX() + 2.0f;
-    float tabY = bounds.getY() + 2.0f;
-
-    // Outer bezel frame
-    juce::Rectangle<float> bezel(tabX - 2.0f, tabY - 2.0f, tabW + 4.0f, tabH + 4.0f);
-    g.setColour(juce::Colour(0xff0f1115));
-    g.fillRoundedRectangle(bezel, 3.0f);
+    const auto r = area.toFloat().reduced(0.5f);
+    g.setColour(getPanelBackground());
+    g.fillRoundedRectangle(r, 6.0f);
     g.setColour(getBorderColour());
-    g.drawRoundedRectangle(bezel, 3.0f, 1.0f);
-
-    // Two-tone rocker tab: Top Half vs Bottom Half
-    float topH = tabH * 0.5f;
-    float botH = tabH - topH;
-
-    juce::Rectangle<float> topHalf(tabX, tabY, tabW, topH);
-    juce::Rectangle<float> botHalf(tabX, tabY + topH, tabW, botH);
-
-    // Colors:
-    // When OFF: tab tilts up at bottom, down at top (top is shaded, bottom is flat)
-    // When ON: tab tilts down at bottom (engaged), bottom is shaded and lit
-    juce::Colour topCol = isOn ? juce::Colour(0xff2d3340) : juce::Colour(0xfff1f5f9);
-    juce::Colour botCol = isOn ? getAccentGold() : juce::Colour(0xff475569);
-
-    g.setColour(topCol);
-    g.fillRoundedRectangle(topHalf, 2.0f);
-
-    g.setColour(botCol);
-    g.fillRoundedRectangle(botHalf, 2.0f);
-
-    // Center pivot line
-    g.setColour(juce::Colour(0xff1e293b));
-    g.drawLine(tabX, tabY + topH, tabX + tabW, tabY + topH, 1.5f);
-
-    // Active illuminated LED jewel in bottom half when ON
-    if (isOn)
-    {
-        float jewelD = 5.0f;
-        float jX = tabX + tabW * 0.5f - jewelD * 0.5f;
-        float jY = tabY + topH + botH * 0.5f - jewelD * 0.5f;
-        g.setColour(juce::Colours::white);
-        g.fillEllipse(jX, jY, jewelD, jewelD);
-    }
-
-    // Highlight border if hovered
-    if (shouldDrawButtonAsHighlighted)
-    {
-        g.setColour(getAccentGold().withAlpha(0.6f));
-        g.drawRoundedRectangle(bezel, 3.0f, 1.5f);
-    }
-
-    // Label Text beside the rocker tab
-    auto textBounds = bounds.withTrimmedLeft(tabW + 8.0f);
-    g.setColour(isOn ? getTextPrimary() : getTextSecondary());
-    g.setFont(juce::FontOptions(11.5f).withStyle(isOn ? "Bold" : "Regular"));
-    g.drawFittedText(button.getButtonText(), textBounds.toNearestInt(), juce::Justification::centredLeft, 1);
-}
-
-void NeoOrganLookAndFeel::drawComboBox(juce::Graphics& g, int width, int height, bool isButtonDown,
-                                       int buttonX, int buttonY, int buttonW, int buttonH, juce::ComboBox& box)
-{
-    juce::ignoreUnused(isButtonDown, buttonX, buttonY, buttonW, buttonH);
-    auto bounds = juce::Rectangle<int>(0, 0, width, height).toFloat().reduced(1.0f);
-
-    juce::ColourGradient bgGrad(getCardBackground().brighter(0.12f), bounds.getX(), bounds.getY(),
-                               getCardBackground().darker(0.2f), bounds.getX(), bounds.getBottom(), false);
-    g.setGradientFill(bgGrad);
-    g.fillRoundedRectangle(bounds, 4.0f);
-
-    g.setColour(box.hasKeyboardFocus(true) ? getAccentGold() : getBorderColour());
-    g.drawRoundedRectangle(bounds, 4.0f, 1.2f);
-
-    // Custom vector down-chevron icon (clean vector graphics, NO unicode font dependency!)
-    juce::Path chevron;
-    float cx = width - 16.0f;
-    float cy = height * 0.5f - 2.0f;
-    chevron.startNewSubPath(cx - 4.0f, cy);
-    chevron.lineTo(cx, cy + 4.0f);
-    chevron.lineTo(cx + 4.0f, cy);
-
+    g.drawRoundedRectangle(r, 6.0f, 1.0f);
     g.setColour(getAccentGold());
-    g.strokePath(chevron, juce::PathStrokeType(1.8f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+    g.setFont(titleFont());
+    g.drawText(title, area.reduced(10, 5).removeFromTop(14), juce::Justification::centredLeft, false);
 }
+
+void NeoOrganLookAndFeel::styleLabel(juce::Label& label, const juce::String& text)
+{
+    label.setText(text, juce::dontSendNotification);
+    label.setJustificationType(juce::Justification::centred);
+    label.setFont(juce::FontOptions(10.5f).withStyle("Bold"));
+    label.setMinimumHorizontalScale(0.85f);
+    label.setBorderSize({});
+    label.setInterceptsMouseClicks(false, false);
+    label.setColour(juce::Label::textColourId, getTextPrimary().withAlpha(0.88f));
+}
+
+void NeoOrganLookAndFeel::drawRotarySlider(juce::Graphics& g, int x, int y, int width, int height, float position, float startAngle, float endAngle, juce::Slider& slider)
+{
+    // Knobs keep one size, however much room their section has
+    const auto centre = juce::Rectangle<int>(x, y, width, height).toFloat().getCentre();
+    const float radius = juce::jmin(static_cast<float>(width), static_cast<float>(height), 56.0f) * 0.5f - 1.5f;
+    const float angle = startAngle + position * (endAngle - startAngle);
+    const bool over = slider.isMouseOverOrDragging() && slider.isEnabled();
+    const auto arc = [&](float from, float to, juce::Colour colour)
+    {
+        juce::Path p;
+        p.addCentredArc(centre.x, centre.y, radius - 1.5f, radius - 1.5f, 0.0f, from, to, true);
+        g.setColour(colour);
+        g.strokePath(p, juce::PathStrokeType(3.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+    };
+    arc(startAngle, endAngle, getWell());
+    // Values with a minus side fill from their zero
+    const bool twoSided = slider.getMinimum() < 0.0 && slider.getMaximum() > 0.0 && slider.getMinimum() > -50.0;
+    const float origin = twoSided ? startAngle + static_cast<float>(slider.valueToProportionOfLength(0.0)) * (endAngle - startAngle) : startAngle;
+    if (std::abs(angle - origin) > 0.02f)
+        arc(juce::jmin(origin, angle), juce::jmax(origin, angle), over ? getAccentGold().brighter(0.15f) : getAccentGold());
+
+    const auto cap = juce::Rectangle<float>(2.0f, 2.0f).withSizeKeepingCentre((radius - 6.0f) * 2.0f, (radius - 6.0f) * 2.0f).withCentre(centre);
+    g.setGradientFill({ juce::Colour(over ? 0xff474b51 : 0xff3c4045), cap.getX(), cap.getY(), juce::Colour(0xff25282c), cap.getX(), cap.getBottom(), false });
+    g.fillEllipse(cap);
+    g.setColour(juce::Colour(0xff4d5157));
+    g.drawEllipse(cap.reduced(0.5f), 1.0f);
+
+    juce::Path pointer;
+    const float reach = cap.getWidth() * 0.5f;
+    pointer.addRoundedRectangle(-1.2f, -reach + 3.0f, 2.4f, reach * 0.52f, 1.2f);
+    g.setColour(getTextPrimary());
+    g.fillPath(pointer, juce::AffineTransform::rotation(angle).translated(centre.x, centre.y));
+}
+
+void NeoOrganLookAndFeel::drawLinearSlider(juce::Graphics& g, int x, int y, int width, int height, float position, float, float,
+                                           juce::Slider::SliderStyle style, juce::Slider& slider)
+{
+    const auto area = juce::Rectangle<int>(x, y, width, height).toFloat();
+    const bool over = slider.isMouseOverOrDragging() && slider.isEnabled();
+    if (style == juce::Slider::LinearBarVertical)
+    {
+        // A drawbar: the further up, the louder, with its number on the cap
+        const float share = static_cast<float>(slider.valueToProportionOfLength(slider.getValue()));
+        const float w = juce::jmin(area.getWidth() - 2.0f, 24.0f), capH = 18.0f;
+        const float capY = area.getBottom() - capH - share * (area.getHeight() - capH);
+        const auto slot = area.withSizeKeepingCentre(w * 0.5f, area.getHeight());
+        const auto colour = slider.findColour(juce::Slider::trackColourId);
+        g.setColour(getWell());
+        g.fillRoundedRectangle(slot, 3.0f);
+        g.setColour(colour.withAlpha(0.35f));
+        g.fillRoundedRectangle(slot.withTop(capY + capH * 0.5f), 3.0f);
+        const auto cap = juce::Rectangle<float>(area.getCentreX() - w * 0.5f, capY, w, capH);
+        g.setColour(over ? colour.brighter(0.2f) : colour);
+        g.fillRoundedRectangle(cap, 3.0f);
+        g.setColour(juce::Colours::black.withAlpha(0.35f));
+        g.drawRoundedRectangle(cap.reduced(0.5f), 3.0f, 1.0f);
+        g.setColour(colour.getPerceivedBrightness() > 0.6f ? juce::Colour(0xff1b1c1e) : juce::Colours::white);
+        g.setFont(juce::FontOptions(11.0f).withStyle("Bold"));
+        g.drawText(juce::String(juce::roundToInt(slider.getValue())), cap, juce::Justification::centred, false);
+        return;
+    }
+    const bool vertical = slider.isVertical();
+    const auto track = vertical ? area.withSizeKeepingCentre(4.0f, area.getHeight()) : area.withSizeKeepingCentre(area.getWidth(), 4.0f);
+    g.setColour(getWell());
+    g.fillRoundedRectangle(track, 2.0f);
+    g.setColour(over ? getAccentGold().brighter(0.15f) : getAccentGold());
+    g.fillRoundedRectangle(vertical ? track.withTop(position) : track.withRight(position), 2.0f);
+    const auto thumb = juce::Rectangle<float>(14.0f, 14.0f).withCentre(vertical ? juce::Point<float>(area.getCentreX(), position) : juce::Point<float>(position, area.getCentreY()));
+    g.setColour(juce::Colour(over ? 0xff4d5157 : 0xff3c4045));
+    g.fillEllipse(thumb);
+    g.setColour(getTextPrimary());
+    g.drawEllipse(thumb.reduced(0.7f), 1.4f);
+}
+
+juce::Label* NeoOrganLookAndFeel::createSliderTextBox(juce::Slider& slider)
+{
+    auto* label = LookAndFeel_V4::createSliderTextBox(slider);
+    label->setFont(juce::FontOptions(11.5f));
+    label->setMinimumHorizontalScale(0.85f);
+    label->setBorderSize({});
+    label->setMouseCursor(juce::MouseCursor::IBeamCursor);
+    return label;
+}
+
+void NeoOrganLookAndFeel::drawButtonBackground(juce::Graphics& g, juce::Button& button, const juce::Colour& colour, bool highlighted, bool down)
+{
+    const auto r = button.getLocalBounds().toFloat().reduced(0.5f);
+    g.setColour(down ? colour.brighter(0.2f) : (highlighted ? colour.brighter(0.1f) : colour));
+    g.fillRoundedRectangle(r, 4.0f);
+    g.setColour(highlighted ? getAccentGold().withAlpha(0.7f) : getBorderColour());
+    g.drawRoundedRectangle(r, 4.0f, 1.0f);
+}
+
+juce::Font NeoOrganLookAndFeel::getTextButtonFont(juce::TextButton&, int height)
+{
+    return juce::Font(juce::FontOptions(juce::jmin(12.0f, static_cast<float>(height) * 0.6f)));
+}
+
+void NeoOrganLookAndFeel::drawToggleButton(juce::Graphics& g, juce::ToggleButton& button, bool highlighted, bool)
+{
+    const bool on = button.getToggleState();
+    const auto area = button.getLocalBounds().toFloat();
+    const float dim = button.isEnabled() ? 1.0f : 0.45f;
+    if (area.getHeight() >= 44.0f)
+    {
+        const auto colour = button.isColourSpecified(juce::ToggleButton::tickColourId) ? button.findColour(juce::ToggleButton::tickColourId) : getAccentGold();
+        const auto tab = area.withSizeKeepingCentre(juce::jmin(area.getWidth() - 4.0f, 96.0f), juce::jmin(area.getHeight() - 2.0f, 62.0f));
+        g.setColour(on ? colour.withAlpha(0.22f) : getCardBackground());
+        g.fillRoundedRectangle(tab, 5.0f);
+        g.setColour(on ? colour : (highlighted ? getTextMuted() : getBorderColour()));
+        g.drawRoundedRectangle(tab.reduced(0.5f), 5.0f, on ? 1.4f : 1.0f);
+        g.setColour(colour.withAlpha(on ? 1.0f : 0.35f));
+        g.fillRoundedRectangle(tab.reduced(10.0f, 0.0f).withY(tab.getY() + 10.0f).withHeight(5.0f), 2.5f);
+        g.setColour(on ? getTextPrimary() : getTextSecondary());
+        g.setFont(juce::FontOptions(11.5f).withStyle("Bold"));
+        g.drawFittedText(button.getButtonText(), tab.withTrimmedTop(17.0f).reduced(4.0f, 2.0f).toNearestInt(), juce::Justification::centred, 2, 0.85f);
+        return;
+    }
+    const auto pill = juce::Rectangle<float>(area.getX() + 1.0f, area.getCentreY() - 7.0f, 26.0f, 14.0f);
+    g.setColour((on ? getAccentGold() : getWell()).withMultipliedAlpha(dim));
+    g.fillRoundedRectangle(pill, 7.0f);
+    g.setColour((highlighted ? getAccentGold() : juce::Colour(0xff4d5157)).withMultipliedAlpha(dim));
+    g.drawRoundedRectangle(pill.reduced(0.5f), 6.5f, 1.0f);
+    g.setColour((on ? getDarkBackground() : getTextMuted()).withMultipliedAlpha(dim));
+    g.fillEllipse(juce::Rectangle<float>(9.0f, 9.0f).withCentre({ on ? pill.getRight() - 7.0f : pill.getX() + 7.0f, pill.getCentreY() }));
+    g.setColour((on ? getTextPrimary() : getTextSecondary()).withMultipliedAlpha(dim));
+    g.setFont(juce::FontOptions(11.0f).withStyle("Bold"));
+    g.drawFittedText(button.getButtonText(), area.withTrimmedLeft(32.0f).toNearestInt(), juce::Justification::centredLeft, 1, 0.85f);
+}
+
+void NeoOrganLookAndFeel::drawComboBox(juce::Graphics& g, int width, int height, bool, int, int, int, int, juce::ComboBox& box)
+{
+    const auto r = juce::Rectangle<int>(width, height).toFloat().reduced(0.5f);
+    g.setColour(getCardBackground().brighter(box.isMouseOver(true) ? 0.08f : 0.0f));
+    g.fillRoundedRectangle(r, 4.0f);
+    g.setColour(box.isMouseOver(true) || box.isPopupActive() ? getAccentGold().withAlpha(0.7f) : getBorderColour());
+    g.drawRoundedRectangle(r, 4.0f, 1.0f);
+    juce::Path chevron;
+    const float cx = r.getRight() - 10.0f, cy = r.getCentreY() - 1.5f;
+    chevron.startNewSubPath(cx - 3.5f, cy);
+    chevron.lineTo(cx, cy + 3.5f);
+    chevron.lineTo(cx + 3.5f, cy);
+    g.setColour(getTextSecondary());
+    g.strokePath(chevron, juce::PathStrokeType(1.5f));
+    if (box.getProperties()["edited"]) // the preset has been changed since it was loaded
+    {
+        g.setColour(getAccentGold());
+        g.fillEllipse(juce::Rectangle<float>(6.0f, 6.0f).withCentre({ r.getX() + 9.0f, r.getCentreY() }));
+    }
+}
+
+void NeoOrganLookAndFeel::positionComboBoxText(juce::ComboBox& box, juce::Label& label)
+{
+    label.setBounds(juce::Rectangle<int>(box.getWidth(), box.getHeight()).withTrimmedRight(17).withTrimmedLeft(box.getProperties()["edited"] ? 14 : 5));
+    label.setBorderSize({});
+    label.setMinimumHorizontalScale(0.85f);
+    label.setFont(getComboBoxFont(box));
+}
+
+juce::Font NeoOrganLookAndFeel::getComboBoxFont(juce::ComboBox&) { return juce::Font(juce::FontOptions(12.0f)); }
+juce::Font NeoOrganLookAndFeel::getPopupMenuFont() { return juce::Font(juce::FontOptions(13.5f)); }
 
 void NeoOrganLookAndFeel::drawPopupMenuBackground(juce::Graphics& g, int width, int height)
 {
-    auto bounds = juce::Rectangle<int>(0, 0, width, height).toFloat().reduced(1.0f);
-    g.setColour(getCardBackground().darker(0.1f));
-    g.fillRoundedRectangle(bounds, 6.0f);
-    g.setColour(getBorderColour().brighter(0.2f));
-    g.drawRoundedRectangle(bounds, 6.0f, 1.5f);
+    g.fillAll(getPanelBackground());
+    g.setColour(juce::Colour(0xff4a4e54));
+    g.drawRect(0, 0, width, height);
 }
 
-void NeoOrganLookAndFeel::drawPopupMenuItem(juce::Graphics& g, const juce::Rectangle<int>& area,
-                                            bool isSeparator, bool isActive, bool isHighlighted, bool isTicked,
-                                            bool hasSubMenu, const juce::String& text, const juce::String& shortcutKeyText,
-                                            const juce::Drawable* icon, const juce::Colour* textColour)
+void NeoOrganLookAndFeel::drawPopupMenuItem(juce::Graphics& g, const juce::Rectangle<int>& area, bool isSeparator, bool isActive, bool isHighlighted, bool isTicked,
+                                            bool hasSubMenu, const juce::String& text, const juce::String& shortcutKeyText, const juce::Drawable*, const juce::Colour*)
 {
-    juce::ignoreUnused(isTicked, hasSubMenu, icon, textColour);
-
     if (isSeparator)
     {
-        auto r = area.reduced(5, 0);
-        g.setColour(getBorderColour().withAlpha(0.6f));
-        g.drawLine(static_cast<float>(r.getX()), static_cast<float>(r.getCentreY()),
-                   static_cast<float>(r.getRight()), static_cast<float>(r.getCentreY()), 1.0f);
+        g.setColour(getBorderColour());
+        g.fillRect(area.reduced(8, 0).withSizeKeepingCentre(area.getWidth() - 16, 1));
         return;
     }
-
-    auto itemArea = area.toFloat().reduced(2.0f, 1.0f);
-
     if (isHighlighted && isActive)
     {
-        g.setColour(getAccentGold().withAlpha(0.22f));
-        g.fillRoundedRectangle(itemArea, 4.0f);
-        g.setColour(getAccentGold());
-        g.drawRoundedRectangle(itemArea, 4.0f, 1.0f);
+        g.setColour(getAccentGold().withAlpha(0.2f));
+        g.fillRoundedRectangle(area.toFloat().reduced(3.0f, 1.0f), 4.0f);
     }
-
-    g.setFont(juce::FontOptions(13.0f));
-    g.setColour(isActive ? (isHighlighted ? getAccentGold() : getTextPrimary()) : getTextMuted());
-    g.drawFittedText(text, area.reduced(10, 0), juce::Justification::centredLeft, 1);
-
-    if (shortcutKeyText.isNotEmpty())
+    const auto mid = static_cast<float>(area.getCentreY());
+    if (isTicked)
     {
-        g.setColour(getTextSecondary());
-        g.drawFittedText(shortcutKeyText, area.reduced(10, 0), juce::Justification::centredRight, 1);
+        g.setColour(getAccentGold());
+        g.fillEllipse(juce::Rectangle<float>(5.0f, 5.0f).withCentre({ static_cast<float>(area.getX()) + 9.0f, mid }));
+    }
+    g.setFont(getPopupMenuFont());
+    g.setColour(isActive ? (isTicked ? getAccentGold() : getTextPrimary()) : getTextMuted());
+    g.drawFittedText(text, area.withTrimmedLeft(17).withTrimmedRight(14), juce::Justification::centredLeft, 1);
+    g.setColour(getTextMuted());
+    if (shortcutKeyText.isNotEmpty()) g.drawFittedText(shortcutKeyText, area.withTrimmedRight(10), juce::Justification::centredRight, 1);
+    if (hasSubMenu)
+    {
+        juce::Path arrow;
+        const float ax = static_cast<float>(area.getRight()) - 11.0f;
+        arrow.addTriangle(ax, mid - 3.5f, ax, mid + 3.5f, ax + 4.0f, mid);
+        g.fillPath(arrow);
     }
 }

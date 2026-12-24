@@ -10,6 +10,7 @@ FxSectionComponent::FxSectionComponent(NeoOrganAudioProcessor& processorToUse)
       rotaryMixSlider(processorToUse.getAPVTS(), processorToUse.getMidiLearn(), NeoOrganParams::rotaryMix, "ROTARY MIX"),
       scannerModeCombo(processorToUse.getAPVTS(), processorToUse.getMidiLearn(), NeoOrganParams::scannerMode, "SCANNER MODE"),
       tubeDriveSlider(processorToUse.getAPVTS(), processorToUse.getMidiLearn(), NeoOrganParams::tubeDrive, "TUBE DRIVE"),
+      tubeToneSlider(processorToUse.getAPVTS(), processorToUse.getMidiLearn(), NeoOrganParams::tubeTone, "TONE"),
       tubeMixSlider(processorToUse.getAPVTS(), processorToUse.getMidiLearn(), NeoOrganParams::tubeMix, "TUBE MIX"),
       ampCombo(processorToUse.getAPVTS(), processorToUse.getMidiLearn(), NeoOrganParams::ampModel, "AMPLIFIER"),
       springCombo(processorToUse.getAPVTS(), processorToUse.getMidiLearn(), NeoOrganParams::springTank, "SPRING TANK"),
@@ -56,11 +57,11 @@ FxSectionComponent::FxSectionComponent(NeoOrganAudioProcessor& processorToUse)
     comboAttachments.push_back(std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>(
         processor.getAPVTS(), NeoOrganParams::scannerMode, scannerModeCombo));
 
-    setupKnobWithLabel(tubeDriveSlider, tubeDriveLabel, NeoOrganParams::tubeDrive, "TUBE DRIVE");
-    setupKnobWithLabel(tubeMixSlider, tubeMixLabel, NeoOrganParams::tubeMix, "TUBE MIX");
+    setupKnobWithLabel(tubeDriveSlider, tubeDriveLabel, NeoOrganParams::tubeDrive, "DRIVE");
+    setupKnobWithLabel(tubeToneSlider, tubeToneLabel, NeoOrganParams::tubeTone, "TONE");
+    setupKnobWithLabel(tubeMixSlider, tubeMixLabel, NeoOrganParams::tubeMix, "MIX");
     ampCombo.addItemList(NeoOrganParams::getAmpNames(), 1);
     ampCombo.setJustificationType(juce::Justification::centred);
-    ampCombo.setTooltip("The amplifier that DRIVE and MIX belong to. Turn MIX up to hear it. A loudspeaker for it is on the Manuals & Cabinet page.");
     addAndMakeVisible(ampCombo);
     comboAttachments.push_back(std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>(
         processor.getAPVTS(), NeoOrganParams::ampModel, ampCombo));
@@ -70,13 +71,11 @@ FxSectionComponent::FxSectionComponent(NeoOrganAudioProcessor& processorToUse)
     for (int m = 0; m < delayModes.size(); ++m)
         delayModeCombo.addItem(delayModes[m], m + 1);
     delayModeCombo.setJustificationType(juce::Justification::centred);
-    delayModeCombo.setTooltip("Delay algorithm mode");
     addAndMakeVisible(delayModeCombo);
     comboAttachments.push_back(std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>(
         processor.getAPVTS(), NeoOrganParams::delayMode, delayModeCombo));
 
     delaySyncToggle.setButtonText("SYNC");
-    delaySyncToggle.setTooltip("Sync delay rate to DAW tempo");
     delaySyncToggle.onClick = [this]() { updateDelaySyncVisibility(); };
     addAndMakeVisible(delaySyncToggle);
     buttonAttachments.push_back(std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(
@@ -86,7 +85,6 @@ FxSectionComponent::FxSectionComponent(NeoOrganAudioProcessor& processorToUse)
     for (int d = 0; d < syncDivNames.size(); ++d)
         delaySyncDivCombo.addItem(syncDivNames[d], d + 1);
     delaySyncDivCombo.setJustificationType(juce::Justification::centred);
-    delaySyncDivCombo.setTooltip("Tempo-synced delay division");
     addChildComponent(delaySyncDivCombo);
     comboAttachments.push_back(std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>(
         processor.getAPVTS(), NeoOrganParams::delaySyncDiv, delaySyncDivCombo));
@@ -96,20 +94,18 @@ FxSectionComponent::FxSectionComponent(NeoOrganAudioProcessor& processorToUse)
 
     setupKnobWithLabel(delayFeedbackSlider, delayFeedbackLabel, NeoOrganParams::delayFeedback, "FEEDBACK");
     setupKnobWithLabel(delayToneSlider, delayToneLabel, NeoOrganParams::delayTone, "TONE");
-    setupKnobWithLabel(delayMixSlider, delayMixLabel, NeoOrganParams::delayMix, "DLY MIX");
+    setupKnobWithLabel(delayMixSlider, delayMixLabel, NeoOrganParams::delayMix, "MIX");
 
     // 4. Reverb (Dedicated Module with 4 Modes)
     const auto& reverbModes = NeoOrganParams::getReverbModeNames();
     for (int r = 0; r < reverbModes.size(); ++r)
         reverbModeCombo.addItem(reverbModes[r], r + 1);
     reverbModeCombo.setJustificationType(juce::Justification::centred);
-    reverbModeCombo.setTooltip("Reverb acoustic environment mode");
     addAndMakeVisible(reverbModeCombo);
     comboAttachments.push_back(std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>(
         processor.getAPVTS(), NeoOrganParams::reverbMode, reverbModeCombo));
     springCombo.addItemList(NeoOrganParams::getSpringNames(), 1);
     springCombo.setJustificationType(juce::Justification::centred);
-    springCombo.setTooltip("Which set of springs is in the tank");
     addChildComponent(springCombo);
     comboAttachments.push_back(std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>(
         processor.getAPVTS(), NeoOrganParams::springTank, springCombo));
@@ -119,12 +115,13 @@ FxSectionComponent::FxSectionComponent(NeoOrganAudioProcessor& processorToUse)
     setupKnobWithLabel(reverbDecaySlider, reverbDecayLabel, NeoOrganParams::reverbDecay, "DECAY");
     setupKnobWithLabel(reverbDampingSlider, reverbDampingLabel, NeoOrganParams::reverbDamping, "DAMP");
     setupKnobWithLabel(reverbSizeSlider, reverbSizeLabel, NeoOrganParams::reverbSize, "ROOM");
-    setupKnobWithLabel(reverbMixSlider, reverbMixLabel, NeoOrganParams::reverbMix, "REV MIX");
+    setupKnobWithLabel(reverbMixSlider, reverbMixLabel, NeoOrganParams::reverbMix, "MIX");
 
     // 5. Master Section (Clear prominent labels: SWELL, VOLUME, VEL SENS)
     setupKnobWithLabel(swellSlider, swellLabel, NeoOrganParams::swellPedal, "SWELL");
     setupKnobWithLabel(masterVolumeSlider, masterVolumeLabel, NeoOrganParams::masterVolume, "VOLUME");
-    setupKnobWithLabel(velocitySensSlider, velocitySensLabel, NeoOrganParams::velocitySens, "VEL SENS");
+    setupKnobWithLabel(velocitySensSlider, velocitySensLabel, NeoOrganParams::velocitySens, "VELOCITY");
+    startTimerHz(30);
 }
 
 void FxSectionComponent::updateDelaySyncVisibility()
@@ -146,152 +143,111 @@ void FxSectionComponent::setupKnobWithLabel(ParamSlider& slider, juce::Label& la
 {
     slider.setParamInfo(paramId, text);
     slider.setSliderStyle(juce::Slider::RotaryHorizontalVerticalDrag);
-    slider.setTextBoxStyle(juce::Slider::TextBoxBelow, false, 48, 13);
+    slider.setTextBoxStyle(juce::Slider::TextBoxBelow, false, 60, 15);
     addAndMakeVisible(slider);
 
     sliderAttachments.push_back(std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(
         processor.getAPVTS(), paramId, slider));
 
-    label.setText(text, juce::dontSendNotification);
-    label.setJustificationType(juce::Justification::centred);
-    label.setFont(juce::FontOptions(10.0f).withStyle("Bold"));
-    label.setColour(juce::Label::textColourId, NeoOrganLookAndFeel::getTextPrimary());
+    NeoOrganLookAndFeel::styleLabel(label, text);
     addAndMakeVisible(label);
+}
+
+// Knobs of an effect that isn't mixed in are drawn faint, and the meter falls slowly
+void FxSectionComponent::timerCallback()
+{
+    const auto dim = [](juce::Slider& mix, std::initializer_list<juce::Component*> others)
+    {
+        const float alpha = mix.getValue() > 0.0 ? 1.0f : 0.5f;
+        for (auto* c : others) if (c->getAlpha() != alpha) c->setAlpha(alpha);
+    };
+    dim(rotaryMixSlider, { &rotaryDriveSlider, &rotaryDriveLabel });
+    dim(tubeMixSlider, { &tubeDriveSlider, &tubeDriveLabel, &tubeToneSlider, &tubeToneLabel });
+    dim(delayMixSlider, { &delayTimeSlider, &delayTimeLabel, &delaySyncDivCombo, &delayFeedbackSlider, &delayFeedbackLabel, &delayToneSlider, &delayToneLabel });
+    dim(reverbMixSlider, { &reverbDecaySlider, &reverbDecayLabel, &reverbDampingSlider, &reverbDampingLabel, &reverbSizeSlider, &reverbSizeLabel });
+    for (size_t ch = 0; ch < 2; ++ch)
+    {
+        const float peak = processor.takeOutputPeak(ch);
+        level[ch] = juce::jmax(juce::jlimit(0.0f, 1.0f, juce::Decibels::gainToDecibels(peak, -60.0f) / 60.0f + 1.0f), level[ch] - 0.02f);
+    }
+    if (std::abs(level[0] - drawnLevel[0]) + std::abs(level[1] - drawnLevel[1]) > 0.004f)
+    {
+        drawnLevel = level;
+        repaint(meter);
+    }
 }
 
 void FxSectionComponent::paint(juce::Graphics& g)
 {
-    auto area = getLocalBounds().toFloat();
-
-    // Chassis card
-    juce::ColourGradient cardGrad(juce::Colour(0xff22252e), 0.0f, 0.0f,
-                                  juce::Colour(0xff171920), 0.0f, area.getHeight(), false);
-    g.setGradientFill(cardGrad);
-    g.fillRoundedRectangle(area, 6.0f);
-    g.setColour(juce::Colour(0xff374151));
-    g.drawRoundedRectangle(area, 6.0f, 1.2f);
-
-    float w = area.getWidth();
-    float p1 = w * 0.20f; // Rotary
-    float p2 = w * 0.34f; // Vibrato & Tube
-    float p3 = w * 0.57f; // Stereo Delay
-    float p4 = w * 0.81f; // Reverb
-    // p5 = Master
-
-    // Sub-panel dividing borders
-    g.setColour(juce::Colour(0xff2f3542));
-    g.drawLine(p1, 6.0f, p1, area.getHeight() - 6.0f, 1.5f);
-    g.drawLine(p2, 6.0f, p2, area.getHeight() - 6.0f, 1.5f);
-    g.drawLine(p3, 6.0f, p3, area.getHeight() - 6.0f, 1.5f);
-    g.drawLine(p4, 6.0f, p4, area.getHeight() - 6.0f, 1.5f);
-
-    // Section Titles (Gold foiled typography)
-    g.setColour(NeoOrganLookAndFeel::getAccentGold());
-    g.setFont(juce::FontOptions(10.5f).withStyle("Bold"));
-    g.drawText("ROTARY SPEAKER", 10, 4, static_cast<int>(p1 - 18), 16, juce::Justification::centredLeft, false);
-    g.drawText("VIBRATO & DRIVE", static_cast<int>(p1 + 8), 4, static_cast<int>(p2 - p1 - 16), 16, juce::Justification::centredLeft, false);
-    g.drawText("STEREO DELAY", static_cast<int>(p2 + 8), 4, static_cast<int>(p3 - p2 - 16), 16, juce::Justification::centredLeft, false);
-    g.drawText("ALGORITHMIC REVERB", static_cast<int>(p3 + 8), 4, static_cast<int>(p4 - p3 - 16), 16, juce::Justification::centredLeft, false);
-    g.drawText("MASTER SECTION", static_cast<int>(p4 + 8), 4, static_cast<int>(w - p4 - 16), 16, juce::Justification::centredLeft, false);
+    static const char* const titles[] = { "ROTARY SPEAKER", "VIBRATO & AMPLIFIER", "DELAY", "REVERB", "MASTER" };
+    for (size_t i = 0; i < panels.size(); ++i)
+        NeoOrganLookAndFeel::drawPanel(g, panels[i], titles[i]);
+    for (int ch = 0; ch < 2; ++ch)
+    {
+        const auto bar = meter.toFloat().withWidth(5.0f).translated(static_cast<float>(ch) * 7.0f, 0.0f);
+        g.setColour(NeoOrganLookAndFeel::getWell());
+        g.fillRoundedRectangle(bar, 2.0f);
+        const float v = drawnLevel[static_cast<size_t>(ch)];
+        g.setColour(v >= 0.995f ? NeoOrganLookAndFeel::getTabBassRed() : NeoOrganLookAndFeel::getAccentGold().withAlpha(0.85f));
+        g.fillRoundedRectangle(bar.withTop(bar.getBottom() - v * bar.getHeight()), 2.0f);
+    }
 }
 
 void FxSectionComponent::resized()
 {
-    auto area = getLocalBounds().reduced(6, 22);
-    float w = area.getWidth();
+    auto area = getLocalBounds();
+    const int w = area.getWidth();
+    const int widths[] = { w * 205 / 1000, w * 215 / 1000, w * 205 / 1000, w * 205 / 1000 };
+    for (size_t i = 0; i < 4; ++i)
+    {
+        panels[i] = area.removeFromLeft(widths[i]);
+        area.removeFromLeft(4);
+    }
+    panels[4] = area;
+    const auto inside = [this](size_t i) { return panels[i].reduced(8, 6).withTrimmedTop(16); };
+    const auto knobs = [](juce::Rectangle<int> row, std::initializer_list<std::pair<juce::Component*, juce::Label*>> items)
+    {
+        const int cw = row.getWidth() / static_cast<int>(items.size());
+        for (const auto& [knob, label] : items)
+        {
+            auto cell = row.removeFromLeft(cw);
+            label->setBounds(cell.removeFromTop(14));
+            knob->setBounds(cell);
+        }
+    };
 
-    // 1. Rotary Speaker Panel (~20%)
-    auto rotArea = area.removeFromLeft(w * 0.20f).reduced(3, 2);
-    rotaryVisualizer.setBounds(rotArea.removeFromLeft(rotArea.getWidth() * 0.45f).reduced(2));
-    rotarySpeedCombo.setBounds(rotArea.removeFromTop(24).reduced(2, 1));
+    auto r = inside(0);
+    rotaryVisualizer.setBounds(r.removeFromLeft(108));
+    r.removeFromLeft(8);
+    rotarySpeedCombo.setBounds(r.removeFromTop(23));
+    r.removeFromTop(4);
+    knobs(r, { { &rotaryDriveSlider, &rotaryDriveLabel }, { &rotaryMixSlider, &rotaryMixLabel } });
 
-    auto rotKnobs = rotArea;
-    int rkW = rotKnobs.getWidth() / 2;
-    auto r1 = rotKnobs.removeFromLeft(rkW).reduced(2);
-    rotaryDriveLabel.setBounds(r1.removeFromTop(13));
-    rotaryDriveSlider.setBounds(r1);
+    auto t = inside(1);
+    auto lists = t.removeFromTop(23);
+    scannerModeCombo.setBounds(lists.removeFromLeft(lists.getWidth() / 2 - 3));
+    ampCombo.setBounds(lists.withTrimmedLeft(6));
+    t.removeFromTop(4);
+    knobs(t, { { &tubeDriveSlider, &tubeDriveLabel }, { &tubeToneSlider, &tubeToneLabel }, { &tubeMixSlider, &tubeMixLabel } });
 
-    auto r2 = rotKnobs.reduced(2);
-    rotaryMixLabel.setBounds(r2.removeFromTop(13));
-    rotaryMixSlider.setBounds(r2);
+    auto d = inside(2);
+    auto top = d.removeFromTop(23);
+    delaySyncToggle.setBounds(top.removeFromRight(66));
+    delayModeCombo.setBounds(top.withTrimmedRight(8));
+    d.removeFromTop(4);
+    knobs(d, { { &delayTimeSlider, &delayTimeLabel }, { &delayFeedbackSlider, &delayFeedbackLabel }, { &delayToneSlider, &delayToneLabel }, { &delayMixSlider, &delayMixLabel } });
+    delaySyncDivCombo.setBounds(delayTimeSlider.getBounds().withSizeKeepingCentre(delayTimeSlider.getWidth() - 4, 23));
 
-    // 2. Vibrato & Tube Panel (~14%)
-    auto scanArea = area.removeFromLeft(w * 0.14f).reduced(3, 2);
-    scannerModeCombo.setBounds(scanArea.removeFromTop(24).reduced(2, 1));
-
-    ampCombo.setBounds(scanArea.removeFromTop(24).reduced(2, 1));
-    scanArea.setBottom(getHeight() - 5); // two lists above, so the knobs use the margin below
-    auto tubeKnobs = scanArea;
-    int tkW = tubeKnobs.getWidth() / 2;
-    auto t1 = tubeKnobs.removeFromLeft(tkW).reduced(2);
-    tubeDriveLabel.setBounds(t1.removeFromTop(13));
-    tubeDriveSlider.setBounds(t1);
-
-    auto t2 = tubeKnobs.reduced(2);
-    tubeMixLabel.setBounds(t2.removeFromTop(13));
-    tubeMixSlider.setBounds(t2);
-
-    // 3. Stereo Delay Panel (~23%)
-    auto delayArea = area.removeFromLeft(w * 0.23f).reduced(3, 2);
-    auto delayTopRow = delayArea.removeFromTop(24);
-    delaySyncToggle.setBounds(delayTopRow.removeFromRight(56).reduced(2, 1));
-    delayModeCombo.setBounds(delayTopRow.reduced(2, 1));
-
-    int dColW = delayArea.getWidth() / 4;
-    auto d1 = delayArea.removeFromLeft(dColW).reduced(1);
-    delayTimeLabel.setBounds(d1.removeFromTop(13));
-    delayTimeSlider.setBounds(d1);
-    delaySyncDivCombo.setBounds(d1.getX(), d1.getY() + 10, d1.getWidth(), 22);
-
-    auto d2 = delayArea.removeFromLeft(dColW).reduced(1);
-    delayFeedbackLabel.setBounds(d2.removeFromTop(13));
-    delayFeedbackSlider.setBounds(d2);
-
-    auto d3 = delayArea.removeFromLeft(dColW).reduced(1);
-    delayToneLabel.setBounds(d3.removeFromTop(13));
-    delayToneSlider.setBounds(d3);
-
-    auto d4 = delayArea.reduced(1);
-    delayMixLabel.setBounds(d4.removeFromTop(13));
-    delayMixSlider.setBounds(d4);
-
-    // 4. Reverb Panel (~24%)
-    auto reverbArea = area.removeFromLeft(w * 0.24f).reduced(3, 2);
-    auto reverbTopRow = reverbArea.removeFromTop(24);
+    auto v = inside(3);
+    auto rooms = v.removeFromTop(23);
     if (springCombo.isVisible())
-        springCombo.setBounds(reverbTopRow.removeFromRight(reverbTopRow.getWidth() / 2).reduced(2, 1));
-    reverbModeCombo.setBounds(reverbTopRow.reduced(2, 1));
+        springCombo.setBounds(rooms.removeFromRight(rooms.getWidth() / 2 - 3));
+    reverbModeCombo.setBounds(rooms.withTrimmedRight(springCombo.isVisible() ? 6 : 0));
+    v.removeFromTop(4);
+    knobs(v, { { &reverbDecaySlider, &reverbDecayLabel }, { &reverbDampingSlider, &reverbDampingLabel }, { &reverbSizeSlider, &reverbSizeLabel }, { &reverbMixSlider, &reverbMixLabel } });
 
-    int rColW = reverbArea.getWidth() / 4;
-    auto rev1 = reverbArea.removeFromLeft(rColW).reduced(1);
-    reverbDecayLabel.setBounds(rev1.removeFromTop(13));
-    reverbDecaySlider.setBounds(rev1);
-
-    auto rev2 = reverbArea.removeFromLeft(rColW).reduced(1);
-    reverbDampingLabel.setBounds(rev2.removeFromTop(13));
-    reverbDampingSlider.setBounds(rev2);
-
-    auto rev3 = reverbArea.removeFromLeft(rColW).reduced(1);
-    reverbSizeLabel.setBounds(rev3.removeFromTop(13));
-    reverbSizeSlider.setBounds(rev3);
-
-    auto rev4 = reverbArea.reduced(1);
-    reverbMixLabel.setBounds(rev4.removeFromTop(13));
-    reverbMixSlider.setBounds(rev4);
-
-    // 5. Master Section Panel (Remaining ~19%)
-    auto masterArea = area.reduced(3, 2);
-    int mColW = masterArea.getWidth() / 3;
-
-    auto m1 = masterArea.removeFromLeft(mColW).reduced(2);
-    swellLabel.setBounds(m1.removeFromTop(13));
-    swellSlider.setBounds(m1);
-
-    auto m2 = masterArea.removeFromLeft(mColW).reduced(2);
-    masterVolumeLabel.setBounds(m2.removeFromTop(13));
-    masterVolumeSlider.setBounds(m2);
-
-    auto m3 = masterArea.reduced(2);
-    velocitySensLabel.setBounds(m3.removeFromTop(13));
-    velocitySensSlider.setBounds(m3);
+    auto m = inside(4);
+    meter = m.removeFromRight(14).withTrimmedRight(2);
+    m.removeFromRight(4);
+    knobs(m.withTrimmedTop(27), { { &swellSlider, &swellLabel }, { &velocitySensSlider, &velocitySensLabel }, { &masterVolumeSlider, &masterVolumeLabel } });
 }

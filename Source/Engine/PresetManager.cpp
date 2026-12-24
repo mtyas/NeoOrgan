@@ -23,6 +23,8 @@ void PresetManager::initialize()
 {
     createFactoryPresets();
     rescanPresets();
+    // A new instance starts with this preset's sound
+    restoreName(currentPresetName, false);
 }
 
 void PresetManager::openPresetsFolderInExplorer()
@@ -61,6 +63,43 @@ void PresetManager::rescanPresets()
         onPresetsChanged();
 }
 
+std::vector<float> PresetManager::soundNow() const
+{
+    std::vector<float> values;
+    for (auto* p : apvts.processor.getParameters())
+        if (const auto* param = dynamic_cast<juce::RangedAudioParameter*>(p); param != nullptr && !NeoOrganParams::getSetupIDs().contains(param->paramID))
+            values.push_back(param->getValue());
+    return values;
+}
+
+void PresetManager::rememberSound(bool alreadyEdited)
+{
+    auto now = soundNow();
+    const juce::ScopedLock sl(nameLock);
+    loadedSound = std::move(now);
+    editedBefore = alreadyEdited;
+}
+
+bool PresetManager::isEdited() const
+{
+    if (editedBefore) return true;
+    const auto now = soundNow();
+    const juce::ScopedLock sl(nameLock);
+    if (loadedSound.size() != now.size()) return false;
+    for (size_t i = 0; i < now.size(); ++i)
+        if (std::abs(now[i] - loadedSound[i]) > 1.0e-4f) return true;
+    return false;
+}
+
+void PresetManager::restoreName(const juce::String& name, bool edited)
+{
+    int index = -1;
+    for (int i = 0; i < getNumPresets() && name.isNotEmpty(); ++i)
+        if (presets[static_cast<size_t>(i)].name == name) { index = i; break; }
+    setCurrent(index, name);
+    rememberSound(edited && name.isNotEmpty());
+}
+
 bool PresetManager::loadPreset(int index)
 {
     if (index < 0 || index >= static_cast<int>(presets.size()))
@@ -68,8 +107,8 @@ bool PresetManager::loadPreset(int index)
 
     if (loadPresetFromFile(presets[index].file))
     {
-        currentPresetIndex = index;
-        currentPresetName = presets[index].name;
+        setCurrent(index, presets[index].name);
+        rememberSound();
         return true;
     }
     return false;
@@ -121,7 +160,8 @@ bool PresetManager::loadPresetFromFile(const juce::File& file, bool copyToUserFo
         {
             completeState(vt, apvts, true);
             apvts.replaceState(vt);
-            currentPresetName = xml->getStringAttribute("name", file.getFileNameWithoutExtension());
+            setCurrent(currentPresetIndex, xml->getStringAttribute("name", file.getFileNameWithoutExtension()));
+            rememberSound();
 
             if (copyToUserFolder)
             {
@@ -163,8 +203,8 @@ bool PresetManager::saveCurrentPreset(const juce::String& presetName, const juce
         {
             if (presets[i].file == file)
             {
-                currentPresetIndex = i;
-                currentPresetName = presetName;
+                setCurrent(i, presetName);
+                rememberSound();
                 break;
             }
         }
@@ -179,7 +219,9 @@ bool PresetManager::overwriteCurrentPreset()
         return false;
 
     const auto& info = presets[currentPresetIndex];
-    return saveCurrentPresetToFile(info.file);
+    const bool saved = saveCurrentPresetToFile(info.file);
+    if (saved) rememberSound();
+    return saved;
 }
 
 bool PresetManager::saveCurrentPresetToFile(const juce::File& file)
@@ -203,7 +245,7 @@ bool PresetManager::saveCurrentPresetToFile(const juce::File& file)
 void PresetManager::selectPreviousPreset()
 {
     if (presets.empty()) return;
-    int nextIdx = (currentPresetIndex - 1 + static_cast<int>(presets.size())) % static_cast<int>(presets.size());
+    int nextIdx = (std::max(0, currentPresetIndex) - 1 + static_cast<int>(presets.size())) % static_cast<int>(presets.size());
     loadPreset(nextIdx);
 }
 

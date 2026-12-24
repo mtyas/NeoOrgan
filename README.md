@@ -87,7 +87,7 @@ NeoOrgan is an integral member of the **MTYAS Audio Suite**, pairing seamlessly 
 
 ## 📸 Engine Tour & Visual Gallery
 
-| Hammond B3 (Harmonic Contour) | 16-Tonewheel LFO Modulation Matrix |
+| Hammond B3 (Drawbars) | Drawbar LFOs |
 |:---:|:---:|
 | ![Hammond Contour](docs/screenshots/neoorgan_hammond_contour.png) | ![LFO Matrix](docs/screenshots/neoorgan_hammond_lfo.png) |
 | *Iconic 91-tonewheel generator modeling, adjustable key-click bounce, and continuous Bezier harmonic drawbar canvas.* | *Dedicated tempo-syncable LFO per harmonic drawbar for evolving spectral animation and rhythmic phase sweeps.* |

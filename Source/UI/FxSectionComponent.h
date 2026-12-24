@@ -2,16 +2,16 @@
 
 #include <juce_gui_basics/juce_gui_basics.h>
 #include <juce_audio_processors/juce_audio_processors.h>
+#include <array>
 #include <vector>
 #include <memory>
 #include "../Common/ParameterIDs.h"
 #include "RotaryVisualizer.h"
-#include "ParamSlider.h"
 #include "ParamControls.h"
 
 class NeoOrganAudioProcessor;
 
-class FxSectionComponent : public juce::Component
+class FxSectionComponent : public juce::Component, private juce::Timer
 {
 public:
     FxSectionComponent(NeoOrganAudioProcessor& processorToUse);
@@ -39,6 +39,8 @@ private:
     juce::Label scannerModeLabel { {}, "VIBRATO / CHORUS" };
     ParamSlider tubeDriveSlider;
     juce::Label tubeDriveLabel { {}, "TUBE DRIVE" };
+    ParamSlider tubeToneSlider;
+    juce::Label tubeToneLabel { {}, "TONE" };
     ParamSlider tubeMixSlider;
     juce::Label tubeMixLabel { {}, "TUBE MIX" };
     ParamComboBox ampCombo, springCombo;
@@ -83,4 +85,9 @@ private:
     void setupKnobWithLabel(ParamSlider& slider, juce::Label& label, const juce::String& paramId, const juce::String& text);
     void updateDelaySyncVisibility();
     void updateSpringList();
+    void timerCallback() override;
+
+    std::array<juce::Rectangle<int>, 5> panels;
+    juce::Rectangle<int> meter;
+    std::array<float, 2> level {}, drawnLevel {};
 };

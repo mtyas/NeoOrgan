@@ -5,12 +5,11 @@
 #include <vector>
 #include <memory>
 #include "../Common/ParameterIDs.h"
-#include "ParamSlider.h"
-#include "ParamControls.h"
+#include "FilterView.h"
 
 class NeoOrganAudioProcessor;
 
-class ModelControlsComponent : public juce::Component
+class ModelControlsComponent : public juce::Component, private juce::Timer
 {
 public:
     ModelControlsComponent(NeoOrganAudioProcessor& processorToUse);
@@ -28,8 +27,11 @@ private:
     {
         std::unique_ptr<juce::Component> comp;
         std::unique_ptr<juce::Label> label;
+        juce::String id;
     };
     std::vector<ControlItem> items;
+    std::unique_ptr<FilterView> filterView; // Neo Spectral only
+    void timerCallback() override;
 
     // Attachments
     std::vector<std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment>> sliderAttachments;

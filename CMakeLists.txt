@@ -96,12 +96,12 @@ target_sources(NeoOrgan PRIVATE
     Source/Engine/UndoHistoryManager.cpp
 
     # UI
+    Source/Common/ValueText.h
     Source/UI/LookAndFeel.h
     Source/UI/LookAndFeel.cpp
-    Source/UI/ParamSlider.h
-    Source/UI/ParamSlider.cpp
     Source/UI/ParamControls.h
-    Source/UI/ParamControls.cpp
+    Source/UI/Help.h
+    Source/UI/FilterView.h
     Source/UI/HarmonicCanvasComponent.h
     Source/UI/HarmonicCanvasComponent.cpp
     Source/UI/HarmonicLfoMatrixComponent.h
@@ -189,6 +189,7 @@ target_compile_options(NeoOrganTests PRIVATE $<IF:$<CXX_COMPILER_ID:MSVC>,/UNDEB
 add_executable(NeoOrganEditorTests EXCLUDE_FROM_ALL Tests/EditorTests.cpp)
 target_link_libraries(NeoOrganEditorTests PRIVATE NeoOrgan juce::juce_gui_extra)
 target_include_directories(NeoOrganEditorTests PRIVATE Source)
+target_compile_definitions(NeoOrganEditorTests PRIVATE JUCE_MODAL_LOOPS_PERMITTED=1)
 
 # Screenshot Generation Utility (local dev utility)
 add_executable(NeoOrganScreenshots EXCLUDE_FROM_ALL

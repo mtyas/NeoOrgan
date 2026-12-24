@@ -6,58 +6,49 @@ class NeoOrganLookAndFeel : public juce::LookAndFeel_V4
 {
 public:
     NeoOrganLookAndFeel();
-    ~NeoOrganLookAndFeel() override = default;
 
-    // Custom Vintage Fluted Skirted Knob
-    void drawRotarySlider(juce::Graphics& g, int x, int y, int width, int height,
-                          float sliderPosProportional, float rotaryStartAngle, float rotaryEndAngle,
-                          juce::Slider& slider) override;
+    void drawRotarySlider(juce::Graphics&, int x, int y, int width, int height, float position, float startAngle, float endAngle, juce::Slider&) override;
+    void drawLinearSlider(juce::Graphics&, int x, int y, int width, int height, float position, float minPosition, float maxPosition,
+                          juce::Slider::SliderStyle, juce::Slider&) override;
+    juce::Label* createSliderTextBox(juce::Slider&) override;
+    void drawButtonBackground(juce::Graphics&, juce::Button&, const juce::Colour&, bool highlighted, bool down) override;
+    juce::Font getTextButtonFont(juce::TextButton&, int height) override;
+    /** A small switch with its name beside it; tall ones are drawn as a Farfisa-style tab with the name inside */
+    void drawToggleButton(juce::Graphics&, juce::ToggleButton&, bool highlighted, bool down) override;
+    void drawComboBox(juce::Graphics&, int width, int height, bool down, int, int, int, int, juce::ComboBox&) override;
+    void positionComboBoxText(juce::ComboBox&, juce::Label&) override;
+    juce::Font getComboBoxFont(juce::ComboBox&) override;
+    juce::Font getPopupMenuFont() override;
+    void drawPopupMenuBackground(juce::Graphics&, int width, int height) override;
+    void drawPopupMenuItem(juce::Graphics&, const juce::Rectangle<int>& area, bool isSeparator, bool isActive, bool isHighlighted, bool isTicked,
+                           bool hasSubMenu, const juce::String& text, const juce::String& shortcutKeyText, const juce::Drawable*, const juce::Colour*) override;
 
-    // Custom Linear Slider
-    void drawLinearSlider(juce::Graphics& g, int x, int y, int width, int height,
-                          float sliderPos, float minSliderPos, float maxSliderPos,
-                          const juce::Slider::SliderStyle style, juce::Slider& slider) override;
+    /** A section of the window with its name */
+    static void drawPanel(juce::Graphics&, juce::Rectangle<int> area, const juce::String& title);
+    static juce::Font titleFont() { return juce::Font(juce::FontOptions(11.0f).withStyle("Bold")).withExtraKerningFactor(0.06f); }
+    static void styleLabel(juce::Label&, const juce::String& text);
 
-    // Custom Button
-    void drawButtonBackground(juce::Graphics& g, juce::Button& button, const juce::Colour& backgroundColour,
-                              bool shouldDrawButtonAsHighlighted, bool shouldDrawButtonAsDown) override;
+    // Greys, one warm accent, and blue for whatever modulation or MIDI moves
+    static juce::Colour getDarkBackground()     { return juce::Colour(0xff131416); }
+    static juce::Colour getWell()               { return juce::Colour(0xff0e0f11); }
+    static juce::Colour getPanelBackground()    { return juce::Colour(0xff1c1e21); }
+    static juce::Colour getCardBackground()     { return juce::Colour(0xff26292d); }
+    static juce::Colour getAccentGold()         { return juce::Colour(0xffd6a55c); }
+    static juce::Colour getAccentCyan()         { return juce::Colour(0xff82b3d0); }
+    static juce::Colour getTextPrimary()        { return juce::Colour(0xffe9e7e2); }
+    static juce::Colour getTextSecondary()      { return juce::Colour(0xffaeb0b3); }
+    static juce::Colour getTextMuted()          { return juce::Colour(0xff80848a); }
+    static juce::Colour getBorderColour()       { return juce::Colour(0xff36393e); }
 
-    // Custom Vintage Rocker Switch Tab
-    void drawToggleButton(juce::Graphics& g, juce::ToggleButton& button,
-                          bool shouldDrawButtonAsHighlighted, bool shouldDrawButtonAsDown) override;
+    // Hammond drawbar caps
+    static juce::Colour getDrawbarBrown()       { return juce::Colour(0xff8f5a3c); } // 16', 5 1/3'
+    static juce::Colour getDrawbarWhite()       { return juce::Colour(0xffe4e0d6); } // 8', 4', 2', 1'
+    static juce::Colour getDrawbarBlack()       { return juce::Colour(0xff6d7177); } // 2 2/3', 1 3/5', 1 1/3'
 
-    // Custom ComboBox
-    void drawComboBox(juce::Graphics& g, int width, int height, bool isButtonDown,
-                      int buttonX, int buttonY, int buttonW, int buttonH, juce::ComboBox& box) override;
-
-    void drawPopupMenuBackground(juce::Graphics& g, int width, int height) override;
-    void drawPopupMenuItem(juce::Graphics& g, const juce::Rectangle<int>& area,
-                           bool isSeparator, bool isActive, bool isHighlighted, bool isTicked,
-                           bool hasSubMenu, const juce::String& text, const juce::String& shortcutKeyText,
-                           const juce::Drawable* icon, const juce::Colour* textColour) override;
-
-    // Color Palette
-    static juce::Colour getDarkBackground()     { return juce::Colour(0xff121418); }
-    static juce::Colour getPanelBackground()    { return juce::Colour(0xff1a1d24); }
-    static juce::Colour getCardBackground()     { return juce::Colour(0xff232731); }
-    static juce::Colour getBezelBackground()    { return juce::Colour(0xff2d323e); }
-    static juce::Colour getAccentGold()         { return juce::Colour(0xfff59e0b); }
-    static juce::Colour getAccentGoldGlow()     { return juce::Colour(0xfffbbf24); }
-    static juce::Colour getAccentCyan()         { return juce::Colour(0xff38bdf8); }
-    static juce::Colour getTextPrimary()        { return juce::Colour(0xfff8fafc); }
-    static juce::Colour getTextSecondary()      { return juce::Colour(0xff94a3b8); }
-    static juce::Colour getTextMuted()          { return juce::Colour(0xff64748b); }
-    static juce::Colour getBorderColour()       { return juce::Colour(0xff374151); }
-
-    // Authentic Hammond Drawbar Handle Colors
-    static juce::Colour getDrawbarBrown()       { return juce::Colour(0xff7c2d12); } // 16', 5 1/3'
-    static juce::Colour getDrawbarWhite()       { return juce::Colour(0xfff1f5f9); } // 8', 4', 2', 1'
-    static juce::Colour getDrawbarBlack()       { return juce::Colour(0xff18181b); } // 2 2/3', 1 3/5', 1 1/3'
-
-    // Farfisa Voice Tab Colors
-    static juce::Colour getTabBassRed()         { return juce::Colour(0xffdc2626); }
-    static juce::Colour getTabStringsGreen()    { return juce::Colour(0xff16a34a); }
-    static juce::Colour getTabFluteWhite()      { return juce::Colour(0xffe2e8f0); }
-    static juce::Colour getTabReedYellow()      { return juce::Colour(0xffeab308); }
-    static juce::Colour getTabClarionOrange()   { return juce::Colour(0xffea580c); }
+    // Farfisa tabs
+    static juce::Colour getTabBassRed()         { return juce::Colour(0xffb0574f); }
+    static juce::Colour getTabStringsGreen()    { return juce::Colour(0xff6f9a72); }
+    static juce::Colour getTabFluteWhite()      { return juce::Colour(0xffd9d7d0); }
+    static juce::Colour getTabReedYellow()      { return juce::Colour(0xffd3b25f); }
+    static juce::Colour getTabClarionOrange()   { return juce::Colour(0xffc98350); }
 };

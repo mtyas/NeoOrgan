@@ -144,6 +144,7 @@ namespace NeoOrganDSP
                     if (evalPhase < 0.0f) evalPhase += 1.0f;
                 }
 
+                shownPhases[static_cast<size_t>(i)] = evalPhase;
                 currentOutputs[i] = evaluateWave(waveType, evalPhase, lastRandomVals[i]);
             }
         }
@@ -153,6 +154,13 @@ namespace NeoOrganDSP
         {
             if (channel < 0 || channel >= NUM_CHANNELS) return 0.0f;
             return currentOutputs[channel];
+        }
+
+        /** The phase the output was read at, with this channel's offset */
+        float getShownPhase(int channel) const noexcept
+        {
+            if (channel < 0 || channel >= NUM_CHANNELS) return 0.0f;
+            return shownPhases[static_cast<size_t>(channel)];
         }
 
         /** Returns current phase in [0.0, 1.0) for UI animation/monitoring */
@@ -167,6 +175,7 @@ namespace NeoOrganDSP
         std::array<float, NUM_CHANNELS> phases;
         std::array<float, NUM_CHANNELS> phaseOffsets;
         std::array<float, NUM_CHANNELS> currentOutputs;
+        std::array<float, NUM_CHANNELS> shownPhases {};
         std::array<float, NUM_CHANNELS> lastRandomVals;
         std::array<uint32_t, NUM_CHANNELS> rngStates;
         std::array<int64_t, NUM_CHANNELS> lastCycleIndices {};

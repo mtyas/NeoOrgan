@@ -7,6 +7,7 @@ RotaryVisualizer::RotaryVisualizer(NeoOrganAudioProcessor& processorToUse)
     : processor(processorToUse)
 {
     setMouseCursor(juce::MouseCursor::UpDownResizeCursor);
+    setTooltip("The rotors as they turn, in turns per minute. Click for the next speed, drag up or down to speed up or slow down, right-click for the brake.");
     startTimerHz(30);
 }
 
@@ -17,7 +18,9 @@ RotaryVisualizer::~RotaryVisualizer()
 
 void RotaryVisualizer::timerCallback()
 {
-    repaint();
+    auto& synth = processor.getSynth();
+    const float now = synth.getRotaryHornAngle() * 7.0f + synth.getRotaryDrumAngle() + static_cast<float>(synth.getRotaryHornSpeed());
+    if (isShowing() && std::exchange(drawn, now) != now) repaint();
 }
 
 void RotaryVisualizer::resized()
@@ -256,17 +259,17 @@ void RotaryVisualizer::paint(juce::Graphics& g)
     auto bounds = getLocalBounds().toFloat().reduced(2.0f);
 
     // 1. Background Card & Outer Glow
-    g.setColour(NeoOrganLookAndFeel::getCardBackground());
+    g.setColour(NeoOrganLookAndFeel::getWell());
     g.fillRoundedRectangle(bounds, 6.0f);
 
     if (isDragging)
     {
-        g.setColour(NeoOrganLookAndFeel::getAccentCyan().withAlpha(0.85f));
+        g.setColour(NeoOrganLookAndFeel::getAccentGold().withAlpha(0.85f));
         g.drawRoundedRectangle(bounds, 6.0f, 1.5f);
     }
     else if (isHovered)
     {
-        g.setColour(NeoOrganLookAndFeel::getAccentCyan().withAlpha(0.45f));
+        g.setColour(NeoOrganLookAndFeel::getAccentGold().withAlpha(0.45f));
         g.drawRoundedRectangle(bounds, 6.0f, 1.2f);
     }
     else
@@ -348,9 +351,9 @@ void RotaryVisualizer::paint(juce::Graphics& g)
 
     // Horn RPM text
     int hornRpm = static_cast<int>(std::round(hornSpeed * 60.0f));
-    g.setFont(juce::FontOptions(9.0f));
+    g.setFont(juce::FontOptions(10.0f));
     g.setColour(NeoOrganLookAndFeel::getTextSecondary());
-    g.drawText("HORN: " + juce::String(hornRpm) + " RPM", topHalf.toNearestInt().withTrimmedTop(2), juce::Justification::centredTop, false);
+    g.drawText("Horn " + juce::String(hornRpm), topHalf.toNearestInt().reduced(5, 3), juce::Justification::topLeft, false);
 
     // --- 3. Drum Visualizer (Bottom Chamber) ---
     auto drumCenter = bottomHalf.getCentre();
@@ -368,7 +371,7 @@ void RotaryVisualizer::paint(juce::Graphics& g)
         float dTrailR = drumRadius * 0.75f;
         drumTrail.addCentredArc(drumCenter.x, drumCenter.y, dTrailR, dTrailR, 0.0f,
                                 drumAngle - 0.8f, drumAngle, true);
-        g.setColour(juce::Colour(0xffa16207).withAlpha(0.32f));
+        g.setColour(juce::Colour(0xff9a6a45).withAlpha(0.32f));
         g.strokePath(drumTrail, juce::PathStrokeType(drumRadius * 0.4f));
     }
 
@@ -377,7 +380,7 @@ void RotaryVisualizer::paint(juce::Graphics& g)
     drumPath.addPieSegment(drumCenter.x - drumRadius + 2.0f, drumCenter.y - drumRadius + 2.0f,
                            (drumRadius - 2.0f) * 2.0f, (drumRadius - 2.0f) * 2.0f,
                            drumAngle - 0.58f, drumAngle + 0.58f, 0.38f);
-    g.setColour(juce::Colour(0xffb45309).withAlpha(0.88f));
+    g.setColour(juce::Colour(0xff9a6a45).withAlpha(0.88f));
     g.fillPath(drumPath);
 
     // Center pivot for drum
@@ -386,9 +389,9 @@ void RotaryVisualizer::paint(juce::Graphics& g)
 
     // Drum RPM text
     int drumRpm = static_cast<int>(std::round(drumSpeed * 60.0f));
-    g.setFont(juce::FontOptions(9.0f));
+    g.setFont(juce::FontOptions(10.0f));
     g.setColour(NeoOrganLookAndFeel::getTextSecondary());
-    g.drawText("DRUM: " + juce::String(drumRpm) + " RPM", bottomHalf.toNearestInt().withTrimmedTop(2), juce::Justification::centredTop, false);
+    g.drawText("Drum " + juce::String(drumRpm), bottomHalf.toNearestInt().reduced(5, 3), juce::Justification::topLeft, false);
 
     // --- 4. Vertical Speed Gauge on Right Edge ---
     g.setColour(NeoOrganLookAndFeel::getDarkBackground().darker(0.3f));
@@ -406,8 +409,8 @@ void RotaryVisualizer::paint(juce::Graphics& g)
 
     float fillH = gaugeArea.getHeight() * speedRatio;
     auto fillArea = gaugeArea.removeFromBottom(fillH);
-    juce::Colour fillColour = (curSpeedMode == 0) ? juce::Colour(0xff64748b)
-                            : (curSpeedMode == 1) ? NeoOrganLookAndFeel::getAccentCyan()
+    juce::Colour fillColour = (curSpeedMode == 0) ? NeoOrganLookAndFeel::getTextMuted()
+                            : (curSpeedMode == 1) ? NeoOrganLookAndFeel::getAccentGold()
                                                   : NeoOrganLookAndFeel::getAccentGold();
     g.setColour(fillColour.withAlpha(0.85f));
     g.fillRoundedRectangle(fillArea, 2.0f);
@@ -419,12 +422,12 @@ void RotaryVisualizer::paint(juce::Graphics& g)
         auto scrim = bounds.reduced(3.0f);
         g.setColour(NeoOrganLookAndFeel::getDarkBackground().withAlpha(0.88f));
         g.fillRoundedRectangle(scrim, 5.0f);
-        g.setColour(NeoOrganLookAndFeel::getAccentCyan().withAlpha(0.6f));
+        g.setColour(NeoOrganLookAndFeel::getAccentGold().withAlpha(0.6f));
         g.drawRoundedRectangle(scrim, 5.0f, 1.0f);
 
         // Center HUD
         g.setFont(juce::FontOptions(10.0f).withStyle("Bold"));
-        g.setColour(NeoOrganLookAndFeel::getAccentCyan());
+        g.setColour(NeoOrganLookAndFeel::getAccentGold());
         g.drawText(juce::String::charToString(0x25B2) + " FASTER", scrim.removeFromTop(scrim.getHeight() * 0.3f).toNearestInt(),
                    juce::Justification::centred, false);
 
@@ -433,12 +436,12 @@ void RotaryVisualizer::paint(juce::Graphics& g)
         if (curSpeedMode == 0)
         {
             modeName = "BRAKE (STOP)";
-            modeCol = juce::Colour(0xfff87171);
+            modeCol = NeoOrganLookAndFeel::getTabBassRed();
         }
         else if (curSpeedMode == 1)
         {
             modeName = "CHORALE " + juce::String(curRate, 2) + "x";
-            modeCol = NeoOrganLookAndFeel::getAccentCyan();
+            modeCol = NeoOrganLookAndFeel::getAccentGold();
         }
         else
         {
@@ -455,41 +458,5 @@ void RotaryVisualizer::paint(juce::Graphics& g)
         g.setColour(NeoOrganLookAndFeel::getTextSecondary());
         g.drawText(juce::String::charToString(0x25BC) + " SLOWER", scrim.toNearestInt(),
                    juce::Justification::centred, false);
-    }
-    else if (isHovered)
-    {
-        // Subtle hint when hovering
-        g.setColour(NeoOrganLookAndFeel::getDarkBackground().withAlpha(0.75f));
-        auto hintArea = bounds.removeFromBottom(14.0f).reduced(2.0f, 0.0f);
-        g.fillRoundedRectangle(hintArea, 3.0f);
-        g.setFont(juce::FontOptions(8.5f));
-        g.setColour(NeoOrganLookAndFeel::getAccentCyan());
-        g.drawText("CLICK: Cycle | DRAG: Speed", hintArea.toNearestInt(), juce::Justification::centred, false);
-    }
-    else
-    {
-        // Mode badge indicator at bottom
-        juce::String badge;
-        juce::Colour bCol;
-        if (curSpeedMode == 0)
-        {
-            badge = "BRAKE";
-            bCol = juce::Colour(0xff94a3b8);
-        }
-        else if (curSpeedMode == 1)
-        {
-            badge = (std::abs(curRate - 1.0f) > 0.04f) ? ("CHORALE " + juce::String(curRate, 1) + "x") : "CHORALE";
-            bCol = NeoOrganLookAndFeel::getAccentCyan();
-        }
-        else
-        {
-            badge = (std::abs(curRate - 1.0f) > 0.04f) ? ("TREMOLO " + juce::String(curRate, 1) + "x") : "TREMOLO";
-            bCol = NeoOrganLookAndFeel::getAccentGold();
-        }
-
-        auto badgeArea = bounds.removeFromBottom(12.0f);
-        g.setFont(juce::FontOptions(8.5f).withStyle("Bold"));
-        g.setColour(bCol.withAlpha(0.9f));
-        g.drawText("[" + badge + "]", badgeArea.toNearestInt(), juce::Justification::centred, false);
     }
 }

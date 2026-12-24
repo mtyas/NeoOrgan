@@ -12,18 +12,11 @@ NeoOrganEditor::NeoOrganEditor(NeoOrganAudioProcessor& processorToUse)
       fxSection(processorToUse),
       keyboard(processorToUse)
 {
-    setLookAndFeel(&customLookAndFeel);
-
-    addAndMakeVisible(header);
-    addAndMakeVisible(drawPageButton);
-    addAndMakeVisible(lfoPageButton);
-    addAndMakeVisible(harmonicCanvas);
-    addChildComponent(harmonicLfoMatrix);
-    addAndMakeVisible(consolePageButton);
-    addChildComponent(console);
-    addAndMakeVisible(modelControls);
-    addAndMakeVisible(fxSection);
-    addAndMakeVisible(keyboard);
+    addAndMakeVisible(canvas);
+    for (auto* c : std::initializer_list<juce::Component*> { &header, &drawPageButton, &lfoPageButton, &consolePageButton, &harmonicCanvas, &modelControls, &fxSection, &keyboard })
+        canvas.addAndMakeVisible(c);
+    canvas.addChildComponent(harmonicLfoMatrix);
+    canvas.addChildComponent(console);
 
     drawPageButton.onClick = [this]() { setActiveUpperPage(0); };
     lfoPageButton.onClick  = [this]() { setActiveUpperPage(1); };
@@ -35,9 +28,14 @@ NeoOrganEditor::NeoOrganEditor(NeoOrganAudioProcessor& processorToUse)
     int initialModel = static_cast<int>(processor.getAPVTS().getRawParameterValue(NeoOrganParams::model)->load());
     modelControls.updateActiveModel(initialModel);
 
+    setLookAndFeel(&customLookAndFeel); // after the controls are in place, so that all of them hear of it
+    canvas.setSize(WIDTH, HEIGHT);
+    layOut();
+    const int width = processor.editorWidth; // setting the limits resizes the window
     setResizable(true, true);
-    setResizeLimits(1100, 680, 1920, 1200);
-    setSize(1260, 780);
+    getConstrainer()->setFixedAspectRatio(static_cast<double>(WIDTH) / HEIGHT);
+    setResizeLimits(WIDTH * 6 / 10, HEIGHT * 6 / 10, WIDTH * 5 / 2, HEIGHT * 5 / 2);
+    setSize(width, juce::roundToInt(static_cast<double>(width) * HEIGHT / WIDTH));
 }
 
 NeoOrganEditor::~NeoOrganEditor()
@@ -68,59 +66,46 @@ void NeoOrganEditor::setActiveUpperPage(int pageIndex)
     const auto highlight = [pageIndex](juce::TextButton& button, int page, juce::Colour accent)
     {
         const bool active = page == pageIndex;
-        button.setColour(juce::TextButton::buttonColourId, active ? accent.withAlpha(0.22f) : juce::Colour(0xff1a1e27));
-        button.setColour(juce::TextButton::textColourOffId, active ? accent : juce::Colour(0xff94a3b8));
+        button.setColour(juce::TextButton::buttonColourId, active ? accent.withAlpha(0.2f) : NeoOrganLookAndFeel::getPanelBackground());
+        button.setColour(juce::TextButton::textColourOffId, active ? accent : NeoOrganLookAndFeel::getTextSecondary());
     };
     highlight(drawPageButton, 0, NeoOrganLookAndFeel::getAccentGold());
     highlight(lfoPageButton, 1, NeoOrganLookAndFeel::getAccentCyan());
     highlight(consolePageButton, 2, NeoOrganLookAndFeel::getAccentGold());
 }
 
-void NeoOrganEditor::paint(juce::Graphics& g)
+void NeoOrganEditor::Canvas::paint(juce::Graphics& g)
 {
-    auto bounds = getLocalBounds().toFloat();
-
-    // Deep rich dark walnut chassis gradient
-    juce::ColourGradient bg(NeoOrganLookAndFeel::getDarkBackground().brighter(0.04f), 0.0f, 0.0f,
-                            NeoOrganLookAndFeel::getDarkBackground().darker(0.15f), 0.0f, bounds.getHeight(), false);
-    g.setGradientFill(bg);
-    g.fillRect(bounds);
-
-    // Warm wood-grain end-cheeks accent on far left and right edges (vintage console feel)
-    auto leftCheek = bounds.removeFromLeft(6.0f);
-    auto rightCheek = bounds.removeFromRight(6.0f);
-    juce::Colour woodCol(0xff451a03);
-    g.setColour(woodCol);
-    g.fillRect(leftCheek);
-    g.fillRect(rightCheek);
+    g.fillAll(NeoOrganLookAndFeel::getDarkBackground());
+    g.setColour(juce::Colour(0xff3a2a20)); // wooden cheeks
+    g.fillRect(getLocalBounds().removeFromLeft(5));
+    g.fillRect(getLocalBounds().removeFromRight(5));
 }
 
 void NeoOrganEditor::resized()
 {
-    auto area = getLocalBounds().reduced(10, 8);
+    canvas.setTransform(juce::AffineTransform::scale(static_cast<float>(getWidth()) / static_cast<float>(WIDTH)));
+    processor.editorWidth = getWidth();
+}
 
-    // 1. Header (Model selector, presets, undo/redo, MIDI learn)
-    header.setBounds(area.removeFromTop(44).reduced(0, 2));
-
-    // 2. Virtual Keyboard at bottom
-    keyboard.setBounds(area.removeFromBottom(74).reduced(0, 2));
-
-    // 3. FX Section right above keyboard (165px for spacious knob layouts)
-    fxSection.setBounds(area.removeFromBottom(165).reduced(0, 2));
-
-    // 4. Model Controls (145px for large knobs & rocker tabs)
-    modelControls.setBounds(area.removeFromBottom(145).reduced(0, 2));
-
-    // 5. Upper Console Page Switcher Bar (28px)
-    auto pageBar = area.removeFromTop(28).reduced(0, 1);
-    auto pageButtons = pageBar.removeFromLeft(610);
-    drawPageButton.setBounds(pageButtons.removeFromLeft(200).reduced(2, 0));
-    lfoPageButton.setBounds(pageButtons.removeFromLeft(200).reduced(2, 0));
-    consolePageButton.setBounds(pageButtons.removeFromLeft(200).reduced(2, 0));
-
-    // 6. Upper Console Centerpiece: Harmonic Drawing Canvas or 16-LFO Matrix
-    auto centerContent = area.reduced(0, 2);
-    harmonicCanvas.setBounds(centerContent);
-    harmonicLfoMatrix.setBounds(centerContent);
-    console.setBounds(centerContent);
+void NeoOrganEditor::layOut()
+{
+    auto area = canvas.getLocalBounds().reduced(10, 6);
+    header.setBounds(area.removeFromTop(42));
+    area.removeFromTop(4);
+    keyboard.setBounds(area.removeFromBottom(74));
+    area.removeFromBottom(4);
+    fxSection.setBounds(area.removeFromBottom(142));
+    area.removeFromBottom(4);
+    modelControls.setBounds(area.removeFromBottom(112));
+    area.removeFromBottom(4);
+    auto tabs = area.removeFromTop(26);
+    for (auto* b : { &drawPageButton, &lfoPageButton, &consolePageButton })
+    {
+        b->setBounds(tabs.removeFromLeft(160));
+        tabs.removeFromLeft(4);
+    }
+    area.removeFromTop(4);
+    for (auto* page : std::initializer_list<juce::Component*> { &harmonicCanvas, &harmonicLfoMatrix, &console })
+        page->setBounds(area);
 }

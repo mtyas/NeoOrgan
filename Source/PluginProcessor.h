@@ -52,6 +52,9 @@ public:
     PresetManager& getPresetManager() { return presetManager; }
     RollPlayer& getRoll() { return roll; }
 
+    float takeOutputPeak(size_t channel) noexcept { return outputPeaks[channel].exchange(0.0f); } // since last asked
+    std::atomic<int> editorWidth { 1260 }; // saved with the project
+
     /** From the keyboard on screen. Velocity 0 lets the key go. */
     void playKey(int note, float velocity);
     void projectChanged() { updateHostDisplay(juce::AudioProcessorListener::ChangeDetails().withNonParameterStateChanged(true)); }
@@ -72,6 +75,7 @@ private:
     PresetManager presetManager;
     RollPlayer roll;
     juce::MidiBuffer blockMidi;
+    std::array<std::atomic<float>, 2> outputPeaks {};
 
     juce::AbstractFifo screenKeys { 64 };
     std::array<std::pair<int, float>, 64> screenKeyData;

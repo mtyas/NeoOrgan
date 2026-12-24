@@ -4,7 +4,6 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <memory>
 #include <vector>
-#include "ParamSlider.h"
 #include "ParamControls.h"
 #include "../DSP/Registrations.h"
 #include "../Tuning/TuningButton.h"
@@ -29,10 +28,10 @@ private:
         std::unique_ptr<juce::Label> label;
     };
 
-    ParamSlider& addKnob(const juce::String& id, const juce::String& title, const juce::String& tip = {});
+    ParamSlider& addKnob(const juce::String& id, const juce::String& title);
     ParamSlider& addDrawbar(const juce::String& id, const juce::String& footage, juce::Colour colour);
-    ParamComboBox& addList(const juce::String& id, const juce::String& title, const juce::String& tip = {});
-    ParamToggleButton& addSwitch(const juce::String& id, const juce::String& title, const juce::String& tip = {});
+    ParamComboBox& addList(const juce::String& id, const juce::String& title);
+    ParamToggleButton& addSwitch(const juce::String& id, const juce::String& title);
     void place(juce::Component& c, juce::Rectangle<int> area);
     void timerCallback() override;
     void showDrawbarMenu();
@@ -51,14 +50,15 @@ private:
     std::array<ParamSlider*, 9> lowerBars {};
     std::array<ParamSlider*, 2> pedalBars {};
     std::array<ParamSlider*, 6> rotary {};
-    ParamSlider *presetKeyBase = nullptr, *mpeBend = nullptr;
+    ParamSlider *presetKeyBase = nullptr, *mpeBend = nullptr, *tune = nullptr, *transpose = nullptr, *bend = nullptr;
 
     std::array<juce::TextButton, NeoOrganDSP::Registrations::COUNT> registrationButtons;
-    juce::TextButton storeButton { "STORE" }, drawbarButton { "HARDWARE DRAWBARS..." };
+    juce::TextButton storeButton { "Store" }, drawbarButton { "Connect drawbars..." };
     TuningButton tuningButton;
     juce::Label learnHint;
 
-    std::array<juce::Rectangle<int>, 4> panels;
+    std::array<juce::Rectangle<int>, 5> panels;
+    bool oneManual = false;
     int shownRegistration = -2;
     juce::String shownRegistrationText;
 
