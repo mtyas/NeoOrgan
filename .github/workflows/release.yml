@@ -2,8 +2,10 @@ name: Release Build
 
 on:
   push:
+    branches: [ main ]
     tags:
       - 'v*'
+  pull_request:
   workflow_dispatch:
 
 permissions:
@@ -21,7 +23,7 @@ jobs:
             os: windows-2022
             package_name: Windows-x64.zip
           - name: macOS
-            os: macos-14
+            os: macos-15
             package_name: macOS-Universal.zip
           - name: Linux
             os: ubuntu-22.04
@@ -71,8 +73,9 @@ jobs:
           cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 
       - name: Build Plugins
+        shell: bash
         run: |
-          cmake --build build --config Release -j 4
+          .github/scripts/run.sh cmake --build build --config Release -j 4
 
       - name: Package Artifacts (Windows)
         if: runner.os == 'Windows'
@@ -89,6 +92,22 @@ jobs:
           $zipName = "NeoOrgan-$tagName-Windows-x64.zip"
           Compress-Archive -Path dist/package/* -DestinationPath $zipName -Force
           Write-Host "Created archive: $zipName"
+
+      - name: Sign for local use (macOS)
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          # Ad-hoc signature over each whole bundle (free, not notarised). Without it the bundles leave the
+          # build unsigned or with a broken signature, which macOS reports as "damaged"
+          find build -path '*_artefacts*' \( -name '*.vst3' -o -name '*.clap' -o -name '*.component' -o -name '*.app' \) -prune -print0 |
+            while IFS= read -r -d '' b; do
+              codesign --force --deep --sign - "$b"
+              codesign --verify --strict "$b"
+            done
+
+      - name: Validate plugins (pluginval, clap-validator)
+        shell: bash
+        run: .github/scripts/validate-plugins.sh build
 
       - name: Package Artifacts (macOS)
         if: runner.os == 'macOS'
@@ -131,6 +150,8 @@ jobs:
 
   release:
     name: Create GitHub Release
+    # Pushes and pull requests only build and test
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
     needs: build
     runs-on: ubuntu-latest
     permissions:

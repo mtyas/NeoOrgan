@@ -6,9 +6,12 @@
 #include "Engine/MidiLearnManager.h"
 #include "Engine/UndoHistoryManager.h"
 #include "Engine/PresetManager.h"
+#include "Engine/RollPlayer.h"
+#include "UI/ABCompare.h"
 
 class NeoOrganAudioProcessor : public juce::AudioProcessor,
-                               public juce::AudioProcessorValueTreeState::Listener
+                               private juce::AudioProcessorListener,
+                               private juce::Timer
 {
 public:
     NeoOrganAudioProcessor();
@@ -45,19 +48,36 @@ public:
     NeoOrganDSP::NeoOrganSynth& getSynth() { return synth; }
     MidiLearnManager& getMidiLearn() { return midiLearn; }
     UndoHistoryManager& getUndoHistory() { return undoHistory; }
+    ABCompare& getABCompare() { return abCompare; }
     PresetManager& getPresetManager() { return presetManager; }
+    RollPlayer& getRoll() { return roll; }
 
-    void parameterChanged(const juce::String& parameterID, float newValue) override;
+    /** From the keyboard on screen. Velocity 0 lets the key go. */
+    void playKey(int note, float velocity);
+    void projectChanged() { updateHostDisplay(juce::AudioProcessorListener::ChangeDetails().withNonParameterStateChanged(true)); }
 
 private:
+    // For undo. One listener for the whole plugin: JUCE's per-parameter lists allocate when a parameter
+    // first changes, which may be on the audio thread.
+    void audioProcessorParameterChanged(juce::AudioProcessor*, int, float) override;
+    void audioProcessorChanged(juce::AudioProcessor*, const juce::AudioProcessorListener::ChangeDetails&) override {}
+
+    void timerCallback() override;
+
     juce::AudioProcessorValueTreeState apvts;
     NeoOrganDSP::NeoOrganSynth synth;
     MidiLearnManager midiLearn;
     UndoHistoryManager undoHistory;
+    ABCompare abCompare { *this, { "MidiMappings" } };
     PresetManager presetManager;
+    RollPlayer roll;
+    juce::MidiBuffer blockMidi;
+
+    juce::AbstractFifo screenKeys { 64 };
+    std::array<std::pair<int, float>, 64> screenKeyData;
 
     std::atomic<bool> parametersChangedSinceLastSnapshot { false };
-    juce::uint32 lastParamChangeTime = 0;
+    std::atomic<juce::uint32> lastParamChangeTime { 0 };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(NeoOrganAudioProcessor)
 };

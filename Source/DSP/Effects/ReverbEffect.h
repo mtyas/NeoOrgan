@@ -73,9 +73,9 @@ namespace NeoOrganDSP
             springLfoPhase = 0.0f;
 
             springHpIn.reset();
-            springLpfIn.setCutoff(5200.0f, sr);
-            springCoilFilterL.setParameters(2300.0f, 1.35f, sr);
-            springCoilFilterR.setParameters(2300.0f, 1.35f, sr);
+            const int tank = springTank;
+            springTank = -1; // sets the filters for this sample rate
+            setSpringTank(tank);
 
             // 3. Church Plate Buffers (Multi-Allpass In-Loop Diffusion - Zero Repeating Delay)
             static const int plateInputDelays[4] = { 142, 107, 379, 277 };
@@ -174,6 +174,8 @@ namespace NeoOrganDSP
             springLfoPhase = 0.0f;
             springHpIn.reset();
             springLpfIn.reset();
+            springCoilsL.fill({});
+            springCoilsR.fill({});
 
             for (auto& b : plateInputApBuffers) std::fill(b.begin(), b.end(), 0.0f);
             std::fill(plateInputApIndices.begin(), plateInputApIndices.end(), 0);
@@ -211,6 +213,19 @@ namespace NeoOrganDSP
         void setMode(int modeIndex)
         {
             currentMode = std::clamp(modeIndex, 0, 3);
+        }
+
+        /** Which spring tank: 0 is the original; see getSpringNames() */
+        void setSpringTank(int tank) noexcept
+        {
+            tank = std::clamp(tank, 0, 3);
+            if (tank == springTank) return;
+            springTank = tank;
+            const float hz[] = { 2300.0f, 2900.0f, 1700.0f, 3600.0f }, top[] = { 5200.0f, 4600.0f, 4000.0f, 6500.0f };
+            const auto rate = static_cast<float>(currentSampleRate);
+            springLpfIn.setCutoff(top[tank], rate);
+            springCoilFilterL.setParameters(hz[tank], 1.35f, rate);
+            springCoilFilterR.setParameters(hz[tank], 1.35f, rate);
         }
 
         void setParameters(float decaySeconds, float dampingNorm, float roomSizeNorm, float mixNorm)
@@ -298,6 +313,20 @@ namespace NeoOrganDSP
         float springFeedback = 0.75f;
         float springDampingCoeff = 0.35f;
         float springLfoPhase = 0.0f;
+        int springTank = 0;
+        // Two samples each, whatever the sample rate: a coil passes its low notes later than its high ones
+        struct Coil
+        {
+            float z1 = 0.0f, z2 = 0.0f;
+            float process(float x, float g) noexcept
+            {
+                const float v = x - g * z2, y = g * v + z2;
+                z2 = z1;
+                z1 = v;
+                return y;
+            }
+        };
+        std::array<Coil, 12> springCoilsL {}, springCoilsR {};
 
         // Plate params
         float plateFeedback = 0.60f;
@@ -463,7 +492,14 @@ namespace NeoOrganDSP
             if (springTankBuf1.empty() || springTankBuf2.empty()) return;
 
             float lfoInc = static_cast<float>(1.8 * juce::MathConstants<double>::twoPi / currentSampleRate);
-            float sizeScale = 0.85f + 0.30f * roomSize;
+            // Original, short (two springs in a combo), long (three in a console), and a cheap one that rattles
+            struct Tank { float length, chirp, wobble, ringing, level; int turns; };
+            static constexpr Tank tanks[] = { { 1.0f, 1.0f, 3.0f, 1.0f, 1.0f, 1 }, { 0.62f, 1.18f, 2.0f, 0.94f, 1.0f, 2 },
+                                              { 1.5f, 1.25f, 4.0f, 1.05f, 0.95f, 3 }, { 0.45f, 1.45f, 11.0f, 1.02f, 0.9f, 4 } };
+            const auto& tank = tanks[springTank];
+            const float ring = std::min(0.93f, springFeedback * tank.ringing);
+
+            float sizeScale = (0.85f + 0.30f * roomSize) * tank.length;
 
             float baseD1 = static_cast<float>(currentSampleRate * 0.0482f * sizeScale);
             float baseD2 = static_cast<float>(currentSampleRate * 0.0674f * sizeScale);
@@ -484,9 +520,16 @@ namespace NeoOrganDSP
                 float dispR = driven;
                 for (int i = 0; i < 3; ++i)
                 {
-                    float g = (i == 0) ? 0.50f : (i == 1) ? 0.46f : 0.42f;
+                    float g = ((i == 0) ? 0.50f : (i == 1) ? 0.46f : 0.42f) * tank.chirp;
                     dispL = processAllpass(dispL, springChirpBufL[i], springChirpIdxL[i], g);
                     dispR = processAllpass(dispR, springChirpBufR[i], springChirpIdxR[i], g);
+                }
+
+                // More turns of the coil spread the notes further: the "boing"
+                for (size_t t = 0; t < static_cast<size_t>(tank.turns - 1) * 4; ++t)
+                {
+                    dispL = springCoilsL[t].process(dispL, 0.62f);
+                    dispR = springCoilsR[t].process(dispR, 0.60f);
                 }
 
                 float lpL, hpL, bpL, notchL;
@@ -497,8 +540,8 @@ namespace NeoOrganDSP
                 float springInL = dispL * 0.72f + bpL * 0.28f;
                 float springInR = dispR * 0.72f + bpR * 0.28f;
 
-                float mod1 = std::sin(springLfoPhase) * 3.0f;
-                float mod2 = std::cos(springLfoPhase * 1.18f) * 3.0f;
+                float mod1 = std::sin(springLfoPhase) * tank.wobble;
+                float mod2 = std::cos(springLfoPhase * 1.18f) * tank.wobble;
 
                 float del1 = readInterpolated(springTankBuf1, springWrite1, baseD1 + mod1);
                 float del2 = readInterpolated(springTankBuf2, springWrite2, baseD2 - mod1);
@@ -510,10 +553,10 @@ namespace NeoOrganDSP
                 springDamp3 = del3 * (1.0f - springDampingCoeff) + springDamp3 * springDampingCoeff;
                 springDamp4 = del4 * (1.0f - springDampingCoeff) + springDamp4 * springDampingCoeff;
 
-                float fb1 = softLimit((springDamp2 * 0.90f - springDamp3 * 0.14f) * springFeedback);
-                float fb2 = softLimit((springDamp1 * 0.90f - springDamp4 * 0.14f) * springFeedback);
-                float fb3 = softLimit((springDamp4 * 0.90f - springDamp1 * 0.14f) * springFeedback);
-                float fb4 = softLimit((springDamp3 * 0.90f - springDamp2 * 0.14f) * springFeedback);
+                float fb1 = softLimit((springDamp2 * 0.90f - springDamp3 * 0.14f) * ring);
+                float fb2 = softLimit((springDamp1 * 0.90f - springDamp4 * 0.14f) * ring);
+                float fb3 = softLimit((springDamp4 * 0.90f - springDamp1 * 0.14f) * ring);
+                float fb4 = softLimit((springDamp3 * 0.90f - springDamp2 * 0.14f) * ring);
 
                 springTankBuf1[springWrite1] = springInL * 0.55f + fb1;
                 springTankBuf2[springWrite2] = springInR * 0.55f + fb2;
@@ -525,8 +568,8 @@ namespace NeoOrganDSP
                 springWrite3 = (springWrite3 + 1) % springTankBuf3.size();
                 springWrite4 = (springWrite4 + 1) % springTankBuf4.size();
 
-                outL[s] = (del1 * 0.65f + del3 * 0.45f - del2 * 0.25f);
-                outR[s] = (del2 * 0.65f + del4 * 0.45f - del1 * 0.25f);
+                outL[s] = (del1 * 0.65f + del3 * 0.45f - del2 * 0.25f) * tank.level;
+                outR[s] = (del2 * 0.65f + del4 * 0.45f - del1 * 0.25f) * tank.level;
             }
         }
 

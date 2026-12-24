@@ -9,6 +9,7 @@
 #include "../Source/Engine/MidiLearnManager.h"
 #include "../Source/Engine/UndoHistoryManager.h"
 #include "../Source/Engine/PresetManager.h"
+#include "ManualTests.h"
 
 // Dummy AudioProcessor for testing APVTS and PresetManager
 class TestDummyProcessor : public juce::AudioProcessor
@@ -142,7 +143,7 @@ int main(int argc, char* argv[])
     rotary.setSpeedMode(2); // Fast (Tremolo)
     std::vector<float> inL(256, 0.5f), inR(256, 0.5f), outL(256, 0.0f), outR(256, 0.0f);
 
-    for (int block = 0; block < 10; ++block)
+    for (int block = 0; block < 400; ++block) // 2.3 seconds: a real horn takes about one to get going
     {
         rotary.process(inL.data(), inR.data(), outL.data(), outR.data(), 256);
     }
@@ -153,7 +154,7 @@ int main(int argc, char* argv[])
     // Test speed multiplier
     rotary.setSpeedMultiplier(1.5f);
     assert(std::abs(rotary.getSpeedMultiplier() - 1.5f) < 0.001f);
-    for (int block = 0; block < 10; ++block)
+    for (int block = 0; block < 400; ++block) // 2.3 seconds: a real horn takes about one to get going
     {
         rotary.process(inL.data(), inR.data(), outL.data(), outR.data(), 256);
     }
@@ -260,6 +261,8 @@ int main(int argc, char* argv[])
     // Test 6: 16-Harmonic LFO Matrix
     // ----------------------------------------------------
     std::cout << "[Test 6] Testing 16-Harmonic LFO Matrix & Waveforms..." << std::endl;
+    NeoOrganParams::RawParams rawParams;
+    rawParams.attach(apvts);
     NeoOrganDSP::LfoMatrix lfoMatrix;
     lfoMatrix.prepare(44100.0);
 
@@ -278,7 +281,7 @@ int main(int argc, char* argv[])
 
         for (int block = 0; block < 10; ++block)
         {
-            lfoMatrix.advance(512, 120.0, false, 0.0, apvts);
+            lfoMatrix.advance(512, 120.0, false, 0.0, rawParams);
             for (int ch = 0; ch < 16; ++ch)
             {
                 float out = lfoMatrix.getOutput(ch);
@@ -291,7 +294,7 @@ int main(int argc, char* argv[])
 
     // Verify Phase Spread
     lfoMatrix.setPhaseSpread(1.0f);
-    lfoMatrix.advance(512, 120.0, false, 0.0, apvts);
+    lfoMatrix.advance(512, 120.0, false, 0.0, rawParams);
     // Across 16 channels, spread phases should differ
     float p0 = lfoMatrix.getPhase(0);
     float p8 = lfoMatrix.getPhase(8);
@@ -456,7 +459,8 @@ int main(int argc, char* argv[])
     if (auto* pDec = apvts.getParameter(NeoOrganParams::reverbDecay))
         pDec->setValueNotifyingHost(1.0f); // Max decay (15 seconds)
 
-    // Render silence for 300 blocks (~3.5 seconds) to verify decay towards zero
+    // Render silence for 700 blocks (~8 seconds) to verify decay towards zero. At a 15 second
+    // decay time that should be about -32 dB, comfortably past the -20 dB checked below.
     float initialPlateRms = 0.0f;
     for (int b = 0; b < 10; ++b)
     {
@@ -465,7 +469,7 @@ int main(int argc, char* argv[])
     }
     initialPlateRms = testBuf.getRMSLevel(0, 0, 512);
 
-    for (int b = 0; b < 300; ++b)
+    for (int b = 0; b < 700; ++b)
     {
         testBuf.clear();
         synth.renderBlock(testBuf, apvts, testPlayhead);
@@ -507,6 +511,11 @@ int main(int argc, char* argv[])
             p->setValueNotifyingHost(0.0f);
     }
     synth.handleMidiEvent(juce::MidiMessage::noteOn(1, 60, 1.0f), apvts);
+    for (int b = 0; b < 40; ++b) // let the previous test's sound fade out first (~0.1 s)
+    {
+        testBuf.clear();
+        synth.renderBlock(testBuf, apvts, testPlayhead);
+    }
     for (int b = 0; b < 10; ++b)
     {
         testBuf.clear();
@@ -578,6 +587,145 @@ int main(int argc, char* argv[])
     synth.handleMidiEvent(juce::MidiMessage::allNotesOff(1), apvts);
     std::cout << "  - [PASS] LFO activation with square wave rendered silky smooth without clicks." << std::endl;
     std::cout << "-> [PASS] LFO behavior and anti-click smoothing verified." << std::endl;
+
+    // ----------------------------------------------------
+    // Test: Pitch bend, tuning, transpose, sustain, timing
+    // ----------------------------------------------------
+    std::cout << "[Test 12] Testing Pitch Bend, Tuning, Transpose, Sustain and Timing..." << std::endl;
+    {
+        const auto set = [&](const juce::String& id, float value)
+        {
+            auto* p = apvts.getParameter(id);
+            assert(p != nullptr);
+            p->setValueNotifyingHost(p->convertTo0to1(value));
+        };
+        const auto resetPatch = [&]
+        {
+            for (auto* p : apvts.processor.getParameters())
+                p->setValueNotifyingHost(p->getDefaultValue());
+            for (const auto& id : NeoOrganParams::getHarmonicParamIDs()) set(id, 0.0f);
+            set(NeoOrganParams::drawbar8, 8.0f);
+            set(NeoOrganParams::rotaryMix, 0.0f);
+            set(NeoOrganParams::reverbMix, 0.0f);
+            set(NeoOrganParams::delayMix, 0.0f);
+            set(NeoOrganParams::tubeMix, 0.0f);
+            set(NeoOrganParams::scannerMode, 0.0f);
+            set(NeoOrganParams::hammondPercEnable, 0.0f);
+            set(NeoOrganParams::hammondKeyClick, 0.0f);
+            set(NeoOrganParams::voxVibratoDepth, 0.0f);
+            set(NeoOrganParams::barrelTremulant, 0.0f);
+            set(NeoOrganParams::barrelBellowsSag, 0.0f);
+            set(NeoOrganParams::barrelReedLevel, 0.0f);
+            set(NeoOrganParams::barrelValveNoise, 0.0f);
+        };
+
+        // Positive zero crossings over one second, after the sound has settled
+        const auto measureHz = [&](NeoOrganDSP::NeoOrganSynth& s)
+        {
+            juce::AudioBuffer<float> b(2, 441);
+            for (int i = 0; i < 40; ++i) { b.clear(); s.renderBlock(b, apvts); }
+            int crossings = 0;
+            float prev = 0.0f;
+            for (int i = 0; i < 100; ++i)
+            {
+                b.clear();
+                s.renderBlock(b, apvts);
+                for (int n = 0; n < 441; ++n)
+                {
+                    const float x = b.getSample(0, n);
+                    if (prev <= 0.0f && x > 0.0f) ++crossings;
+                    prev = x;
+                }
+            }
+            return static_cast<float>(crossings);
+        };
+
+        for (int model = 0; model < 5; ++model)
+        {
+            resetPatch();
+            set(NeoOrganParams::model, static_cast<float>(model));
+            set(NeoOrganParams::pitchBendRange, 12.0f);
+
+            auto s = std::make_unique<NeoOrganDSP::NeoOrganSynth>();
+            s->prepare(44100.0, 512);
+            s->handleMidiEvent(juce::MidiMessage::noteOn(1, 69, 1.0f), apvts);
+            const float normal = measureHz(*s);
+            s->handleMidiEvent(juce::MidiMessage::pitchWheel(1, 16383), apvts);
+            const float bent = measureHz(*s);
+            s->handleMidiEvent(juce::MidiMessage::pitchWheel(1, 8192), apvts);
+            set(NeoOrganParams::masterTune, 100.0f);
+            const float tuned = measureHz(*s);
+            std::cout << "  - Model " << model << ": A4 " << normal << " Hz, bent +12 st " << bent
+                      << " Hz, tuned +100 cents " << tuned << " Hz" << std::endl;
+            assert(std::abs(normal - 440.0f) < 6.0f);
+            assert(std::abs(bent - 880.0f) < 12.0f);
+            assert(std::abs(tuned - 466.2f) < 6.0f);
+        }
+
+        const auto level = [&](NeoOrganDSP::NeoOrganSynth& s)
+        {
+            juce::AudioBuffer<float> b(2, 512);
+            for (int i = 0; i < 20; ++i) { b.clear(); s.renderBlock(b, apvts); }
+            return b.getMagnitude(0, 512);
+        };
+
+        resetPatch();
+        auto s = std::make_unique<NeoOrganDSP::NeoOrganSynth>();
+        s->prepare(44100.0, 512);
+
+        // Transpose moved while a key is down: the note-off must still find its note
+        s->handleMidiEvent(juce::MidiMessage::noteOn(1, 60, 1.0f), apvts);
+        assert(level(*s) > 0.001f);
+        set(NeoOrganParams::transpose, 5.0f);
+        s->handleMidiEvent(juce::MidiMessage::noteOff(1, 60), apvts);
+        assert(level(*s) < 0.0001f);
+        std::cout << "  - Transpose change while playing leaves no stuck note." << std::endl;
+
+        // Sustain pedal
+        set(NeoOrganParams::transpose, 0.0f);
+        s->handleMidiEvent(juce::MidiMessage::controllerEvent(1, 64, 127), apvts);
+        s->handleMidiEvent(juce::MidiMessage::noteOn(1, 60, 1.0f), apvts);
+        s->handleMidiEvent(juce::MidiMessage::noteOff(1, 60), apvts);
+        assert(level(*s) > 0.001f);
+        s->handleMidiEvent(juce::MidiMessage::controllerEvent(1, 64, 0), apvts);
+        assert(level(*s) < 0.0001f);
+        std::cout << "  - Sustain pedal holds and releases." << std::endl;
+
+        // Switching organ keeps held keys sounding, and they still release
+        s->handleMidiEvent(juce::MidiMessage::noteOn(1, 60, 1.0f), apvts);
+        set(NeoOrganParams::model, 1.0f);
+        assert(level(*s) > 0.001f);
+        s->handleMidiEvent(juce::MidiMessage::noteOff(1, 60), apvts);
+        assert(level(*s) < 0.0001f);
+        std::cout << "  - Held notes carry over when the organ model changes." << std::endl;
+
+        // The same performance sounds the same at any buffer size
+        const auto renderIn = [&](int blockSize)
+        {
+            auto fresh = std::make_unique<NeoOrganDSP::NeoOrganSynth>();
+            fresh->prepare(44100.0, 4096);
+            juce::AudioBuffer<float> all(2, 8192);
+            all.clear();
+            fresh->handleMidiEvent(juce::MidiMessage::noteOn(1, 60, 1.0f), apvts);
+            for (int pos = 0; pos < 8192; pos += blockSize)
+            {
+                juce::AudioBuffer<float> part(all.getArrayOfWritePointers(), 2, pos, blockSize);
+                fresh->renderBlock(part, apvts);
+            }
+            return all;
+        };
+        set(NeoOrganParams::model, 0.0f);
+        set(NeoOrganParams::getLfoDepthId(3), 1.0f);
+        const auto small = renderIn(64), large = renderIn(4096);
+        float worst = 0.0f;
+        for (int i = 0; i < 8192; ++i) worst = std::max(worst, std::abs(small.getSample(0, i) - large.getSample(0, i)));
+        std::cout << "  - Largest difference between 64 and 4096 sample buffers: " << worst << std::endl;
+        assert(worst < 0.01f);
+        resetPatch();
+    }
+    std::cout << "-> [PASS] Performance controls verified." << std::endl;
+
+    ManualTests { apvts }.run();
 
     std::cout << "========================================" << std::endl;
     std::cout << "  ALL TESTS PASSED SUCCESSFULLY!        " << std::endl;

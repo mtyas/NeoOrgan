@@ -4,7 +4,7 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <array>
 #include <cmath>
-#include "../Common/ParameterIDs.h"
+#include "../Common/RawParams.h"
 
 namespace NeoOrganDSP
 {
@@ -74,21 +74,21 @@ namespace NeoOrganDSP
          * phase is locked to musical quarter note position.
          */
         void advance(int numSamples, double hostBpm, bool isPlaying, double ppqPosition,
-                     const juce::AudioProcessorValueTreeState& apvts)
+                     const NeoOrganParams::RawParams& params)
         {
             const double bpm = (hostBpm > 20.0 && hostBpm < 400.0) ? hostBpm : 120.0;
             const float blockDurationSec = static_cast<float>(numSamples) / static_cast<float>(currentSampleRate);
 
             for (int i = 0; i < NUM_CHANNELS; ++i)
             {
-                int waveType = static_cast<int>(apvts.getRawParameterValue(NeoOrganParams::getLfoWaveId(i))->load());
-                bool syncOn = apvts.getRawParameterValue(NeoOrganParams::getLfoSyncId(i))->load() > 0.5f;
+                int waveType = static_cast<int>(params.lfoWave[static_cast<size_t>(i)]->load());
+                bool syncOn = params.lfoSync[static_cast<size_t>(i)]->load() > 0.5f;
 
                 float currentPhase = phases[i];
 
                 if (syncOn)
                 {
-                    int divIdx = static_cast<int>(apvts.getRawParameterValue(NeoOrganParams::getLfoDivId(i))->load());
+                    int divIdx = static_cast<int>(params.lfoDiv[static_cast<size_t>(i)]->load());
                     float beats = NeoOrganParams::getSyncDivisionBeats(divIdx);
 
                     if (isPlaying)
@@ -123,7 +123,7 @@ namespace NeoOrganDSP
                 else
                 {
                     // Free rate in Hz
-                    float rateHz = apvts.getRawParameterValue(NeoOrganParams::getLfoRateId(i))->load();
+                    float rateHz = params.lfoRate[static_cast<size_t>(i)]->load();
                     float deltaPhase = rateHz * blockDurationSec;
                     currentPhase += deltaPhase;
                     if (currentPhase >= 1.0f)

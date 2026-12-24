@@ -121,6 +121,11 @@ Pre-built binary packages for **Windows**, **macOS** (Universal), and **Linux** 
 
 - **C++20 & JUCE 8 Framework**: Fully vector-optimized DSP pipeline.
 - **Zero-Allocation Audio Thread**: Real-time memory safety ensures zero audio dropouts or buffer underruns at 32-sample buffer sizes.
+- **Three Manuals**: Upper, lower and pedals, from one split keyboard or a MIDI channel each, with twelve stored registrations.
+- **Hardware Drawbars**: Connect nine drawbars by moving them once in a row, or use the built-in B4 controller map.
+- **A Real Rotary Cabinet**: Microphone distance and angle, and separate spin-up times for horn and drum.
+- **Amplifiers and Spring Tanks**: Four guitar-style amplifiers beside the organ's own preamp, and four sets of springs.
+- **Paper Rolls, Tunings and MPE**: Play MIDI files through the barrel organ, load Scala files or follow MTS-ESP, and bend single keys.
 - **Full MIDI Learn & 64-Step History**: Right-click any parameter to bind to hardware MIDI faders; seamless undo/redo support.
 
 ### Building from Source

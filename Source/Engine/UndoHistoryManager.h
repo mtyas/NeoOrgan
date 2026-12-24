@@ -31,4 +31,6 @@ private:
     bool isPerformingUndoRedo = false;
 
     void notifyChanged();
+
+    JUCE_DECLARE_WEAK_REFERENCEABLE(UndoHistoryManager)
 };

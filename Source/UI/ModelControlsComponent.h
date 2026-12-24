@@ -46,5 +46,7 @@ private:
     void addRotaryKnob(const juce::String& paramId, const juce::String& title);
     void addRockerTab(const juce::String& paramId, const juce::String& title, const juce::Colour& tabCol = juce::Colour());
     void addCombo(const juce::String& paramId, const juce::String& title, const juce::StringArray& options);
+    void addRollButton();
+    std::unique_ptr<juce::FileChooser> rollChooser;
     void addLinearSlider(const juce::String& paramId, const juce::String& title);
 };

@@ -11,6 +11,8 @@ FxSectionComponent::FxSectionComponent(NeoOrganAudioProcessor& processorToUse)
       scannerModeCombo(processorToUse.getAPVTS(), processorToUse.getMidiLearn(), NeoOrganParams::scannerMode, "SCANNER MODE"),
       tubeDriveSlider(processorToUse.getAPVTS(), processorToUse.getMidiLearn(), NeoOrganParams::tubeDrive, "TUBE DRIVE"),
       tubeMixSlider(processorToUse.getAPVTS(), processorToUse.getMidiLearn(), NeoOrganParams::tubeMix, "TUBE MIX"),
+      ampCombo(processorToUse.getAPVTS(), processorToUse.getMidiLearn(), NeoOrganParams::ampModel, "AMPLIFIER"),
+      springCombo(processorToUse.getAPVTS(), processorToUse.getMidiLearn(), NeoOrganParams::springTank, "SPRING TANK"),
       delayModeCombo(processorToUse.getAPVTS(), processorToUse.getMidiLearn(), NeoOrganParams::delayMode, "DELAY MODE"),
       delaySyncToggle(processorToUse.getAPVTS(), processorToUse.getMidiLearn(), "SYNC", NeoOrganParams::delaySync),
       delaySyncDivCombo(processorToUse.getAPVTS(), processorToUse.getMidiLearn(), NeoOrganParams::delaySyncDiv, "DELAY SYNC DIV"),
@@ -56,6 +58,12 @@ FxSectionComponent::FxSectionComponent(NeoOrganAudioProcessor& processorToUse)
 
     setupKnobWithLabel(tubeDriveSlider, tubeDriveLabel, NeoOrganParams::tubeDrive, "TUBE DRIVE");
     setupKnobWithLabel(tubeMixSlider, tubeMixLabel, NeoOrganParams::tubeMix, "TUBE MIX");
+    ampCombo.addItemList(NeoOrganParams::getAmpNames(), 1);
+    ampCombo.setJustificationType(juce::Justification::centred);
+    ampCombo.setTooltip("The amplifier that DRIVE and MIX belong to. Turn MIX up to hear it. A loudspeaker for it is on the Manuals & Cabinet page.");
+    addAndMakeVisible(ampCombo);
+    comboAttachments.push_back(std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>(
+        processor.getAPVTS(), NeoOrganParams::ampModel, ampCombo));
 
     // 3. Stereo Delay (Dedicated Module with 4 Modes)
     const auto& delayModes = NeoOrganParams::getDelayModeNames();
@@ -99,6 +107,14 @@ FxSectionComponent::FxSectionComponent(NeoOrganAudioProcessor& processorToUse)
     addAndMakeVisible(reverbModeCombo);
     comboAttachments.push_back(std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>(
         processor.getAPVTS(), NeoOrganParams::reverbMode, reverbModeCombo));
+    springCombo.addItemList(NeoOrganParams::getSpringNames(), 1);
+    springCombo.setJustificationType(juce::Justification::centred);
+    springCombo.setTooltip("Which set of springs is in the tank");
+    addChildComponent(springCombo);
+    comboAttachments.push_back(std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>(
+        processor.getAPVTS(), NeoOrganParams::springTank, springCombo));
+    reverbModeCombo.onChange = [this] { updateSpringList(); };
+    updateSpringList();
 
     setupKnobWithLabel(reverbDecaySlider, reverbDecayLabel, NeoOrganParams::reverbDecay, "DECAY");
     setupKnobWithLabel(reverbDampingSlider, reverbDampingLabel, NeoOrganParams::reverbDamping, "DAMP");
@@ -116,6 +132,13 @@ void FxSectionComponent::updateDelaySyncVisibility()
     bool synced = delaySyncToggle.getToggleState();
     delayTimeSlider.setVisible(!synced);
     delaySyncDivCombo.setVisible(synced);
+}
+
+// The list of tanks shares the row with the reverb's own list
+void FxSectionComponent::updateSpringList()
+{
+    springCombo.setVisible(reverbModeCombo.getSelectedItemIndex() == 1);
+    resized();
 }
 
 void FxSectionComponent::setupKnobWithLabel(ParamSlider& slider, juce::Label& label,
@@ -196,6 +219,8 @@ void FxSectionComponent::resized()
     auto scanArea = area.removeFromLeft(w * 0.14f).reduced(3, 2);
     scannerModeCombo.setBounds(scanArea.removeFromTop(24).reduced(2, 1));
 
+    ampCombo.setBounds(scanArea.removeFromTop(24).reduced(2, 1));
+    scanArea.setBottom(getHeight() - 5); // two lists above, so the knobs use the margin below
     auto tubeKnobs = scanArea;
     int tkW = tubeKnobs.getWidth() / 2;
     auto t1 = tubeKnobs.removeFromLeft(tkW).reduced(2);
@@ -233,6 +258,8 @@ void FxSectionComponent::resized()
     // 4. Reverb Panel (~24%)
     auto reverbArea = area.removeFromLeft(w * 0.24f).reduced(3, 2);
     auto reverbTopRow = reverbArea.removeFromTop(24);
+    if (springCombo.isVisible())
+        springCombo.setBounds(reverbTopRow.removeFromRight(reverbTopRow.getWidth() / 2).reduced(2, 1));
     reverbModeCombo.setBounds(reverbTopRow.reduced(2, 1));
 
     int rColW = reverbArea.getWidth() / 4;

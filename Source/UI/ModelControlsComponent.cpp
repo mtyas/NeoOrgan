@@ -94,6 +94,8 @@ void ModelControlsComponent::buildControlsForHammond()
     clearControls();
     addRotaryKnob(NeoOrganParams::hammondKeyClick, "KEY CLICK");
     addRotaryKnob(NeoOrganParams::hammondCrosstalk, "LEAKAGE");
+    addRotaryKnob(NeoOrganParams::hammondAge, "AGE");
+    addRockerTab(NeoOrganParams::hammondGears, "GEAR TUNING", NeoOrganLookAndFeel::getTabReedYellow());
     addRockerTab(NeoOrganParams::hammondPercEnable, "PERCUSSION", NeoOrganLookAndFeel::getTabFluteWhite());
     addCombo(NeoOrganParams::hammondPercHarmonic, "HARMONIC", { "2nd (4')", "3rd (2 2/3')" });
     addCombo(NeoOrganParams::hammondPercDecay, "DECAY", { "Slow", "Fast" });
@@ -132,15 +134,61 @@ void ModelControlsComponent::buildControlsForFarfisa()
     resized();
 }
 
+void ModelControlsComponent::addRollButton()
+{
+    auto button = std::make_unique<juce::TextButton>("LOAD ROLL...");
+    auto* b = button.get();
+    const auto refresh = [this, b]
+    {
+        const auto& roll = processor.getRoll();
+        b->setButtonText(roll.isLoaded() ? roll.getName() : juce::String("LOAD ROLL..."));
+    };
+    refresh();
+    b->setTooltip("Plays a MIDI file like a punched paper roll. The crank sets its speed; while your DAW plays, it follows the song.");
+    b->onClick = [this, b, refresh]
+    {
+        rollChooser = std::make_unique<juce::FileChooser>("Choose a MIDI file to play as a roll", juce::File(), "*.mid;*.midi");
+        rollChooser->launchAsync(juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
+            [this, refresh, safe = juce::Component::SafePointer<juce::TextButton>(b)](const juce::FileChooser& chooser)
+            {
+                const auto file = chooser.getResult();
+                juce::MemoryBlock data;
+                if (file == juce::File() || safe == nullptr) return;
+                const auto error = file.getSize() > 4 * 1024 * 1024 || !file.loadFileAsData(data) ? juce::String("The file couldn't be read, or is larger than 4 MB.")
+                                                                                                  : processor.getRoll().load(data, file.getFileNameWithoutExtension());
+                if (error.isNotEmpty())
+                    juce::AlertWindow::showMessageBoxAsync(juce::AlertWindow::WarningIcon, "Can't load the roll", error);
+                else
+                {
+                    refresh();
+                    processor.projectChanged();
+                    if (auto* play = processor.getAPVTS().getParameter(NeoOrganParams::rollPlay))
+                        play->setValueNotifyingHost(1.0f);
+                }
+            });
+    };
+    addAndMakeVisible(*button);
+    auto label = std::make_unique<juce::Label>("", "PAPER ROLL");
+    label->setJustificationType(juce::Justification::centred);
+    label->setFont(juce::FontOptions(11.0f).withStyle("Bold"));
+    label->setColour(juce::Label::textColourId, NeoOrganLookAndFeel::getTextPrimary());
+    addAndMakeVisible(*label);
+    items.push_back({ std::move(button), std::move(label) });
+}
+
 void ModelControlsComponent::buildControlsForBarrel()
 {
     clearControls();
+    addCombo(NeoOrganParams::barrelCharacter, "TYPE", { "Street Organ", "Church Organ", "Harmonium" });
     addRotaryKnob(NeoOrganParams::barrelBellowsSag, "BELLOWS SAG");
     addRotaryKnob(NeoOrganParams::barrelCrankSpeed, "CRANK SPEED");
     addRotaryKnob(NeoOrganParams::barrelFlueLevel, "WOOD FLUE");
     addRotaryKnob(NeoOrganParams::barrelReedLevel, "BRASS REED");
     addRotaryKnob(NeoOrganParams::barrelValveNoise, "TRACKER KNOCK");
     addRotaryKnob(NeoOrganParams::barrelTremulant, "TREMULANT");
+    addRollButton();
+    addRockerTab(NeoOrganParams::rollPlay, "PLAY ROLL", NeoOrganLookAndFeel::getTabReedYellow());
+    addRockerTab(NeoOrganParams::rollLoop, "LOOP ROLL", NeoOrganLookAndFeel::getTabFluteWhite());
     resized();
 }
 
@@ -228,7 +276,8 @@ void ModelControlsComponent::resized()
             }
             else
             {
-                items[i].comp->setBounds(box);
+                const bool isButton = dynamic_cast<juce::TextButton*>(items[i].comp.get()) != nullptr;
+                items[i].comp->setBounds(isButton ? box.withSizeKeepingCentre(box.getWidth(), 34) : box);
             }
         }
     }

@@ -153,7 +153,7 @@ void KeyboardComponent::mouseDown(const juce::MouseEvent& e)
     if (note >= 0)
     {
         mouseHeldNote = note;
-        processor.getSynth().handleMidiEvent(juce::MidiMessage::noteOn(1, note, 0.85f), processor.getAPVTS());
+        processor.playKey(note, 0.85f);
         repaint();
     }
 }
@@ -165,12 +165,12 @@ void KeyboardComponent::mouseDrag(const juce::MouseEvent& e)
     {
         if (mouseHeldNote >= 0)
         {
-            processor.getSynth().handleMidiEvent(juce::MidiMessage::noteOff(1, mouseHeldNote, 0.0f), processor.getAPVTS());
+            processor.playKey(mouseHeldNote, 0.0f);
         }
         mouseHeldNote = note;
         if (mouseHeldNote >= 0)
         {
-            processor.getSynth().handleMidiEvent(juce::MidiMessage::noteOn(1, mouseHeldNote, 0.85f), processor.getAPVTS());
+            processor.playKey(mouseHeldNote, 0.85f);
         }
         repaint();
     }
@@ -181,7 +181,7 @@ void KeyboardComponent::mouseUp(const juce::MouseEvent& e)
     juce::ignoreUnused(e);
     if (mouseHeldNote >= 0)
     {
-        processor.getSynth().handleMidiEvent(juce::MidiMessage::noteOff(1, mouseHeldNote, 0.0f), processor.getAPVTS());
+        processor.playKey(mouseHeldNote, 0.0f);
         mouseHeldNote = -1;
         repaint();
     }

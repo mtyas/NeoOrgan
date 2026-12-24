@@ -114,6 +114,8 @@ target_sources(NeoOrgan PRIVATE
     Source/UI/KeyboardComponent.cpp
     Source/UI/HeaderComponent.h
     Source/UI/HeaderComponent.cpp
+    Source/UI/ConsoleComponent.h
+    Source/UI/ConsoleComponent.cpp
     Source/UI/ModelControlsComponent.h
     Source/UI/ModelControlsComponent.cpp
     Source/UI/FxSectionComponent.h
@@ -179,6 +181,14 @@ target_link_libraries(NeoOrganTests PRIVATE
 )
 
 target_include_directories(NeoOrganTests PRIVATE Source)
+
+# The tests check with assert(), which a Release build would otherwise compile out
+target_compile_options(NeoOrganTests PRIVATE $<IF:$<CXX_COMPILER_ID:MSVC>,/UNDEBUG,-UNDEBUG>)
+
+# What needs a window: the editor with any settings, A/B compare
+add_executable(NeoOrganEditorTests EXCLUDE_FROM_ALL Tests/EditorTests.cpp)
+target_link_libraries(NeoOrganEditorTests PRIVATE NeoOrgan juce::juce_gui_extra)
+target_include_directories(NeoOrganEditorTests PRIVATE Source)
 
 # Screenshot Generation Utility (local dev utility)
 add_executable(NeoOrganScreenshots EXCLUDE_FROM_ALL

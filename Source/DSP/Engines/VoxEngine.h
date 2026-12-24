@@ -20,7 +20,7 @@ namespace NeoOrganDSP
         void allNotesOff() override;
 
         void renderNextBlock(float* outputL, float* outputR, int numSamples,
-                             const juce::AudioProcessorValueTreeState& apvts) override;
+                             const NeoOrganParams::RawParams& params) override;
 
         void setHarmonicGainsOverride(const float* gains) override { externalHarmonicGains = gains; }
 

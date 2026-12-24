@@ -92,6 +92,50 @@ NeoOrgan incorporates an intelligent zero-clamping bipolar modulation algorithm:
 
 ---
 
+## Manuals & Cabinet Page
+
+The third button above the drawbars opens this page.
+
+### Manuals
+
+- **One Manual**: Every key plays the upper manual. This is how NeoOrgan has always worked.
+- **Split Keyboard**: One keyboard plays all three. Keys below **Pedals To** play the pedals, keys below **Split At** play the lower manual, and the rest play the upper manual.
+- **MIDI Channels**: A keyboard or pedalboard for each manual. Set **Lower Ch** and **Pedal Ch**; all other channels play the upper manual. Each manual has its own sustain pedal.
+- **Lower Oct / Pedal Oct**: Moves a manual up or down by octaves, which helps when a short keyboard is split.
+
+The lower manual has nine drawbars and the pedals have two. Each can be the same organ as the upper manual or a different one, with its own level. **Vibrato** sends them through the scanner together with the upper manual. Percussion and the LFO matrix belong to the upper manual.
+
+### Rotary Cabinet
+
+- **Mic Dist**: Close microphones (0.1 m) hear every turn of the horn. Distant ones (up to 3 m) hear less movement and more of the room.
+- **Mic Angle**: How far apart the two microphones stand.
+- **Horn/Drum**: Balance between the treble horn and the bass drum.
+- **Horn Ramp / Drum Ramp**: How many seconds the rotors take to change speed. A real horn takes about a second and the heavy drum much longer, so the two drift apart and meet again. Slowing down takes a third longer than speeding up.
+- **Speed**: Speed of both rotors.
+- **Cabinet**: A loudspeaker between the preamp and the rotary speaker: a 1x12 combo, a 4x12 stack, a church PA or a pocket radio. Turn the rotary **Mix** down to hear it alone.
+
+### Registrations
+
+Twelve buttons hold the drawbars of all three manuals. Click one to use it. To change one, click **STORE**, then the button. With **Keys Pick** on, twelve keys starting at **From Key** pick registrations instead of playing, like the reversed keys of a console organ. Registrations are saved in your project.
+
+### Hardware Drawbars
+
+**Hardware Drawbars...** connects a drawbar controller, or any row of sliders:
+
+- **Learn**: Choose a manual, then move each drawbar once, 16' first. The header of the panel shows which one is next.
+- **B4 controller map**: Uses CC 12-20 for the upper manual, 21-29 for the lower manual, and 33 and 35 for the pedals.
+
+If pulling a drawbar out makes NeoOrgan's drawbar go down, choose **Pulled out sends low values**.
+
+### Tuning and MPE
+
+- **Tuning**: Built-in scales, Scala files (.scl and .kbm) and MTS-ESP. The tuning is saved in your project.
+- **MPE**: For MPE keyboards. Each key bends on its own (set **MPE Bend** to match your keyboard, usually 48 semitones), and pressing harder makes it up to twice as loud. While MPE is on, MIDI Channels mode plays the upper manual only.
+
+Changing presets leaves your keyboard setup alone: the manual mode, splits, octaves, channels, registration keys and MPE.
+
+---
+
 ## 5. Engine Reference
 
 ### 5.1 Hammond B3 Tonewheel Organ
@@ -102,6 +146,9 @@ Meticulous recreation of the vintage 1950s tonewheel architecture:
   - **Harmonic**: Switches between `2nd (4')` and `3rd (2 2/3')` harmonic overtone.
   - **Decay**: `Fast` (~200ms) or `Slow` (~1000ms).
   - **Volume**: `Normal` (standard percussion level with slight drawbar attenuation) or `Soft`.
+
+- **Age**: Weakens the wheels unevenly and adds leakage and a faint whirr, like a well-travelled organ.
+- **Gear Tuning**: Uses the real gear ratios, which miss equal temperament by up to about a cent.
 
 ### 5.2 Vox Continental Combo Organ
 The quintessential British transistor combo organ used by The Doors, The Beatles, and The Animals:
@@ -123,6 +170,9 @@ A tribute to traditional French street fairground and mechanical cylinder barrel
 - **Wood Flue vs Brass Reed**: Blends between warm, mellow wooden bourdon pipes and buzzy brass reed ranks.
 - **Tracker Knock**: Mechanical wooden clatter and pneumatic valve tap transients triggered on key strikes.
 - **Tremulant**: Pneumatic air flutter valve producing classic waltz vibrato.
+
+- **Type**: *Street Organ* has stopped wooden pipes and a hand crank. *Church Organ* has open metal pipes, steady wind and pipes on the left and right. *Harmonium* has two sets of free reeds that beat slowly, blown by foot bellows.
+- **Paper Roll**: Loads a MIDI file and plays it like a punched roll. **Crank Speed** sets the tempo, and 1.8 plays it as written. While your DAW plays, the roll follows the song position instead. The file is saved in your project. Drum channels (10) are skipped.
 
 ### 5.5 Neo Spectral Additive Synthesizer
 A futuristic, modern synthesizer engine built directly upon NeoOrgan's 16-partial additive core:
@@ -146,7 +196,8 @@ A comprehensive physical model of the classic dual-rotor speaker cabinet:
 
 ### 6.2 Vibrato & Drive
 - **Scanner Vibrato**: Models the 16-stage LC delay line and mechanical rotating scanner disc found in Hammond consoles. Select from `V-1`, `V-2`, `V-3` (pure vibrato) or `C-1`, `C-2`, `C-3` (vibrato mixed with dry signal for rich chorus).
-- **Tube Drive & Mix**: Asymmetrical vacuum-tube saturation modeling, ranging from subtle analog warmth to aggressive overdriven growl.
+- **Amplifier**: What the drive belongs to. **Organ Preamp** is the original. **Tweed Combo** is warm and sags when pushed, **Clean Combo** is scooped and glassy, **British Stack** is loud in the middle, and **Transistor Amp** stays clean until it suddenly doesn't. Add a loudspeaker with **Cabinet** on the Manuals & Cabinet page.
+- **Tube Drive & Mix**: From subtle analog warmth to an aggressive overdriven growl. The amplifier is only heard as far as **Tube Mix** is turned up.
 
 ### 6.3 Stereo Delay
 - **Modes**: `Digital Stereo`, `Ping-Pong`, and `Tape Echo`.
@@ -156,6 +207,7 @@ A comprehensive physical model of the classic dual-rotor speaker cabinet:
 Four meticulously voiced algorithmic reverb programs:
 1. **Cathedral Hall**: Majestic acoustic space with dense early reflections and long, lush tail.
 2. **Spring Tank**: Dual-spring electromechanical reverb with authentic metallic twang, acoustic chirp, and physical spring dispersion.
+   A second list picks the tank: **Studio** (the original), **Short** (two springs from a small combo), **Long** (three springs from a console, slow to answer and long to fade) or **Rattling** (cheap, wobbly and full of boing).
 3. **Studio Plate**: Smooth, dense, bright plate reverberation ideal for leads and solos.
 4. **Ambient Cloud**: Ethereal, shimmering reverb with integrated pitch-shifted delay loops and endless diffusion.
 - **Controls**: `Decay` (reverberation time), `Damp` (high-frequency decay absorption), `Room` (room size and early reflection spacing), and `Rev Mix`.
@@ -168,11 +220,14 @@ Four meticulously voiced algorithmic reverb programs:
 - **Master Volume**: Overall output gain (-24 dB to +6 dB).
 - **Velocity Sensitivity (`VEL SENS`)**: Allows keyboard velocity to dynamically modulate initial attack amplitude and filter brightness (can be set to `0` for authentic non-velocity-sensitive organ behavior).
 - **Undo / Redo**: Instant multi-level undo/redo history tracking all drawbar, knob, and parameter modifications.
+- **A B**: Keeps two versions of the sound to compare: click to switch, right-click to copy the one you hear to the other. B starts as a copy of A. MIDI assignments stay as they are, Undo starts afresh after a switch, and only the version you hear is saved with the project.
 - **MIDI Learn**: Click `MIDI Learn` (illuminating cyan), move any UI control, and move a physical hardware slider, knob, or pedal on your MIDI controller to instantly map them.
 
 ---
 
 ## 8. Factory Presets
+
+Click the preset name to open the list. Type to search in the names and models; click a star to mark a favourite, and **Favourites** to see only those. A click or the up and down keys load a preset while the list stays open, so you can try one after the other. Return, a double-click, Escape or a click outside close it.
 
 NeoOrgan ships with 20 handcrafted factory presets:
 1. **B3 Classic Gospel**: The definitive warm gospel organ (`88 8000 000`) with Leslie Chorale and gentle tube drive.

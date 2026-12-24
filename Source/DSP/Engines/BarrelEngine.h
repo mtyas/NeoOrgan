@@ -21,7 +21,7 @@ namespace NeoOrganDSP
         void allNotesOff() override;
 
         void renderNextBlock(float* outputL, float* outputR, int numSamples,
-                             const juce::AudioProcessorValueTreeState& apvts) override;
+                             const NeoOrganParams::RawParams& params) override;
 
         void setHarmonicGainsOverride(const float* gains) override { externalHarmonicGains = gains; }
 
@@ -42,6 +42,7 @@ namespace NeoOrganDSP
 
             // 16 Harmonic pipe phases
             std::array<float, 16> harmonicPhases;
+            std::array<float, 16> secondPhases {}; // the harmonium's second, slightly sharp reed
 
             // Chiff & mechanical transient envelopes
             float chiffSamples = 0.0f;
@@ -61,6 +62,9 @@ namespace NeoOrganDSP
         float crankPhase = 0.0f;
         float bellowsPressure = 1.0f;
         float tremulantPhase = 0.0f;
+
+        int character = NeoOrganParams::StreetOrgan;
+        void setCharacter(int newCharacter);
 
         // Wooden mechanical tracker noise filter
         OnePoleLPF trackerKnockLPF;

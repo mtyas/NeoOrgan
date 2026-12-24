@@ -38,6 +38,7 @@ namespace NeoOrganDSP
             std::fill(bufferL.begin(), bufferL.end(), 0.0f);
             std::fill(bufferR.begin(), bufferR.end(), 0.0f);
             writePos = 0;
+            delayTimeSamples = targetDelaySamples;
             flutterPhase = 0.0f;
             lpfL.reset();
             lpfR.reset();
@@ -50,8 +51,8 @@ namespace NeoOrganDSP
 
         void setParameters(float timeMs, float feedbackNorm, float toneNorm, float mixNorm)
         {
-            delayTimeSamples = std::clamp((timeMs * 0.001f) * static_cast<float>(currentSampleRate),
-                                          10.0f, static_cast<float>(MAX_DELAY_SAMPLES - 200));
+            targetDelaySamples = std::clamp((timeMs * 0.001f) * static_cast<float>(currentSampleRate),
+                                            10.0f, static_cast<float>(MAX_DELAY_SAMPLES) * 0.95f);
             feedback = std::clamp(feedbackNorm, 0.0f, 0.95f);
             mix = std::clamp(mixNorm, 0.0f, 1.0f);
             tone = std::clamp(toneNorm, 0.0f, 1.0f);
@@ -69,13 +70,22 @@ namespace NeoOrganDSP
         void process(const float* inL, const float* inR, float* outL, float* outR, int numSamples)
         {
             if (mix <= 0.001f && inL == outL && inR == outR)
+            {
+                delayTimeSamples = targetDelaySamples;
                 return;
+            }
+
+            // Glide to a new delay time (~60 ms) like a tape machine instead of jumping and clicking
+            const float glide = 1.0f - std::exp(-1.0f / (static_cast<float>(currentSampleRate) * 0.06f));
 
             const float invSampleRate = 1.0f / static_cast<float>(currentSampleRate);
             const float flutterInc = 2.0f * PI * 1.8f * invSampleRate; // ~1.8 Hz wow/flutter
 
             for (int i = 0; i < numSamples; ++i)
             {
+                delayTimeSamples += (targetDelaySamples - delayTimeSamples) * glide;
+                if (std::abs(targetDelaySamples - delayTimeSamples) < 0.01f) delayTimeSamples = targetDelaySamples;
+
                 float timeL = delayTimeSamples;
                 float timeR = delayTimeSamples;
 
@@ -152,6 +162,7 @@ namespace NeoOrganDSP
         int writePos = 0;
 
         float delayTimeSamples = 14112.0f; // ~320 ms
+        float targetDelaySamples = 14112.0f;
         float feedback = 0.35f;
         float tone = 0.7f;
         float mix = 0.0f;
@@ -162,13 +173,14 @@ namespace NeoOrganDSP
 
         float readInterpolated(const std::vector<float>& buf, float delay) const noexcept
         {
-            float rPos = static_cast<float>(writePos) - delay;
-            while (rPos < 0.0f) rPos += static_cast<float>(MAX_DELAY_SAMPLES);
-            while (rPos >= static_cast<float>(MAX_DELAY_SAMPLES)) rPos -= static_cast<float>(MAX_DELAY_SAMPLES);
-
-            int idx0 = static_cast<int>(rPos);
-            int idx1 = (idx0 + 1) % MAX_DELAY_SAMPLES;
-            float frac = rPos - static_cast<float>(idx0);
+            // Split the delay itself into whole and fractional samples: a float buffer position this
+            // large has only a few bits left for the fraction, which adds audible grit
+            delay = std::max(delay, 1.0f);
+            const int whole = static_cast<int>(delay);
+            const float frac = delay - static_cast<float>(whole);
+            int idx0 = writePos - whole;
+            if (idx0 < 0) idx0 += MAX_DELAY_SAMPLES;
+            const int idx1 = (idx0 == 0) ? MAX_DELAY_SAMPLES - 1 : idx0 - 1;
             return buf[idx0] + frac * (buf[idx1] - buf[idx0]);
         }
     };
