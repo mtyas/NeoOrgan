@@ -3,10 +3,16 @@
 #include "PluginProcessor.h"
 #include "UI/NeoOrganEditor.h"
 #include <functional>
+#include <iostream>
 
 /** The window: every control in its place, and the pictures, typed values and preset mark work */
 inline void testWindow(const std::function<void(bool, const char*)>& check)
 {
+    if (juce::Desktop::getInstance().getDisplays().displays.isEmpty())
+    {
+        std::cout << "  no display here: the window is not tested" << std::endl;
+        return;
+    }
     namespace P = NeoOrganParams;
     NeoOrganAudioProcessor processor;
     processor.prepareToPlay(48000.0, 512);
