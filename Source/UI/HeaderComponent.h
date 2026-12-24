@@ -2,6 +2,7 @@
 
 #include <juce_gui_basics/juce_gui_basics.h>
 #include <juce_audio_processors/juce_audio_processors.h>
+#include "ABCompare.h"
 
 class NeoOrganAudioProcessor;
 
@@ -30,6 +31,7 @@ private:
 
     // Undo / Redo
     juce::TextButton undoBtn { "Undo" };
+    ABButton abBtn;
     juce::TextButton redoBtn { "Redo" };
 
     // MIDI Learn

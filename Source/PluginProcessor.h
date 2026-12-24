@@ -7,6 +7,7 @@
 #include "Engine/UndoHistoryManager.h"
 #include "Engine/PresetManager.h"
 #include "Engine/RollPlayer.h"
+#include "UI/ABCompare.h"
 
 class NeoOrganAudioProcessor : public juce::AudioProcessor,
                                private juce::AudioProcessorListener,
@@ -47,6 +48,7 @@ public:
     NeoOrganDSP::NeoOrganSynth& getSynth() { return synth; }
     MidiLearnManager& getMidiLearn() { return midiLearn; }
     UndoHistoryManager& getUndoHistory() { return undoHistory; }
+    ABCompare& getABCompare() { return abCompare; }
     PresetManager& getPresetManager() { return presetManager; }
     RollPlayer& getRoll() { return roll; }
 
@@ -66,6 +68,7 @@ private:
     NeoOrganDSP::NeoOrganSynth synth;
     MidiLearnManager midiLearn;
     UndoHistoryManager undoHistory;
+    ABCompare abCompare { *this, { "MidiMappings" } };
     PresetManager presetManager;
     RollPlayer roll;
     juce::MidiBuffer blockMidi;

@@ -3,7 +3,7 @@
 #include "LookAndFeel.h"
 
 HeaderComponent::HeaderComponent(NeoOrganAudioProcessor& processorToUse)
-    : processor(processorToUse)
+    : processor(processorToUse), abBtn(processorToUse.getABCompare())
 {
     // 1. Model Selector Buttons
     const juce::StringArray modelNames = { "HAMMOND B3", "VOX CONT.", "FARFISA", "BARREL ORGAN", "NEO SPECTRAL" };
@@ -48,6 +48,7 @@ HeaderComponent::HeaderComponent(NeoOrganAudioProcessor& processorToUse)
         updateUndoRedoButtons();
     };
     addAndMakeVisible(undoBtn);
+    addAndMakeVisible(abBtn);
 
     redoBtn.onClick = [this]() {
         processor.getUndoHistory().redo(processor.getAPVTS());
@@ -184,6 +185,7 @@ void HeaderComponent::resized()
     // Undo / Redo buttons next to title
     undoBtn.setBounds(area.removeFromLeft(45).reduced(2, 4));
     redoBtn.setBounds(area.removeFromLeft(45).reduced(2, 4));
+    abBtn.setBounds(area.removeFromLeft(42).reduced(2, 4));
 
     // Preset Section in middle-left
     auto presetArea = area.removeFromLeft(360).reduced(4, 2);

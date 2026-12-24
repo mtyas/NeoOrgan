@@ -61,7 +61,6 @@ HarmonicLfoMatrixComponent::HarmonicLfoMatrixComponent(NeoOrganAudioProcessor& p
         // 3. Sync Toggle Button
         s.syncToggle = std::make_unique<ParamToggleButton>(apvts, processor.getMidiLearn(), "SYNC", NeoOrganParams::getLfoSyncId(i));
         s.syncToggle->setTooltip("Sync LFO rate to DAW tempo");
-        s.syncToggle->onClick = [this, i]() { updateSyncVisibility(i); };
         addAndMakeVisible(*s.syncToggle);
         buttonAttachments.push_back(
             std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(
@@ -89,6 +88,8 @@ HarmonicLfoMatrixComponent::HarmonicLfoMatrixComponent(NeoOrganAudioProcessor& p
             std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>(
                 apvts, NeoOrganParams::getLfoDivId(i), *s.divCombo));
 
+        // Only now: an attachment clicks its button as soon as it is made, and this needs both rate controls
+        s.syncToggle->onClick = [this, i]() { updateSyncVisibility(i); };
         updateSyncVisibility(i);
     }
 

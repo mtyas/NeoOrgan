@@ -238,9 +238,13 @@ void NeoOrganAudioProcessor::setStateInformation(const void* data, int sizeInByt
         synth.getRegistrations().fromText(attribute("Registrations", "levels"));
         juce::MemoryBlock rollData;
         if (const auto* rollXml = xml->getChildByName("Roll"); rollXml != nullptr && rollData.fromBase64Encoding(rollXml->getAllSubText()))
-            roll.load(rollData, rollXml->getStringAttribute("name"));
+        {
+            if (!roll.isLoaded() || roll.getSource() != rollData) // a roll that is playing goes on
+                roll.load(rollData, rollXml->getStringAttribute("name"));
+        }
         else
             roll.clear();
+        abCompare.projectLoaded();
     }
 }
 

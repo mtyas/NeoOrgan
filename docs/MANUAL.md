@@ -220,6 +220,7 @@ Four meticulously voiced algorithmic reverb programs:
 - **Master Volume**: Overall output gain (-24 dB to +6 dB).
 - **Velocity Sensitivity (`VEL SENS`)**: Allows keyboard velocity to dynamically modulate initial attack amplitude and filter brightness (can be set to `0` for authentic non-velocity-sensitive organ behavior).
 - **Undo / Redo**: Instant multi-level undo/redo history tracking all drawbar, knob, and parameter modifications.
+- **A B**: Keeps two versions of the sound to compare: click to switch, right-click to copy the one you hear to the other. B starts as a copy of A. MIDI assignments stay as they are, Undo starts afresh after a switch, and only the version you hear is saved with the project.
 - **MIDI Learn**: Click `MIDI Learn` (illuminating cyan), move any UI control, and move a physical hardware slider, knob, or pedal on your MIDI controller to instantly map them.
 
 ---
