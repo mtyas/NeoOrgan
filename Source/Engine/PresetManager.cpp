@@ -2,6 +2,7 @@
 #include "../Common/ParameterIDs.h"
 #include "../DSP/Effects/ReverbEffect.h"
 #include "../DSP/Effects/DelayEffect.h"
+#include <algorithm>
 #include <map>
 
 PresetManager::PresetManager(juce::AudioProcessorValueTreeState& apvtsToUse)
@@ -74,6 +75,36 @@ bool PresetManager::loadPreset(int index)
     return false;
 }
 
+void PresetManager::completeState(juce::ValueTree& state, juce::AudioProcessorValueTreeState& apvts, bool isPreset)
+{
+    const auto isLowerManual = [](const juce::String& id)
+    {
+        using namespace NeoOrganParams;
+        const auto& bars = getLowerDrawbarIDs();
+        return id == lowerModel || id == pedalModel || id == lowerVibrato || id == lowerLevel || id == pedalLevel || id == pedal16 || id == pedal8
+            || std::find(bars.begin(), bars.end(), id) != bars.end();
+    };
+
+    for (auto* p : apvts.processor.getParameters())
+    {
+        auto* param = dynamic_cast<juce::RangedAudioParameter*>(p);
+        if (param == nullptr) continue;
+        auto child = state.getChildWithProperty("id", param->paramID);
+        const bool isMissing = !child.isValid();
+        const bool isSetup = NeoOrganParams::getSetupIDs().contains(param->paramID);
+        const bool keep = isPreset && (isSetup || (isMissing && isLowerManual(param->paramID)));
+        if (!isMissing && !keep) continue;
+
+        if (isMissing)
+        {
+            child = juce::ValueTree("PARAM");
+            child.setProperty("id", param->paramID, nullptr);
+            state.appendChild(child, nullptr);
+        }
+        child.setProperty("value", param->convertFrom0to1(keep ? param->getValue() : param->getDefaultValue()), nullptr);
+    }
+}
+
 bool PresetManager::loadPresetFromFile(const juce::File& file, bool copyToUserFolder)
 {
     if (!file.existsAsFile()) return false;
@@ -88,6 +119,7 @@ bool PresetManager::loadPresetFromFile(const juce::File& file, bool copyToUserFo
         auto vt = juce::ValueTree::fromXml(*stateXml);
         if (vt.isValid())
         {
+            completeState(vt, apvts, true);
             apvts.replaceState(vt);
             currentPresetName = xml->getStringAttribute("name", file.getFileNameWithoutExtension());
 

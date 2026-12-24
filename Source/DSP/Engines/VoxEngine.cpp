@@ -30,7 +30,6 @@ namespace NeoOrganDSP
             v.harmonicPhases.fill(0.0f);
 
             float freq = midiToFreq(i);
-            noteFreqs[static_cast<size_t>(i)] = freq;
             v.fluteFilter.setCutoff(freq * 1.8f, static_cast<float>(currentSampleRate));
             v.fluteFilter.reset();
         }
@@ -152,7 +151,7 @@ namespace NeoOrganDSP
                 if (v.currentGain < 0.0001f)
                     continue;
 
-                float effectiveGain = v.currentGain;
+                float effectiveGain = v.currentGain * noteLevel[note];
                 if (velSens > 0.01f)
                 {
                     effectiveGain *= ((1.0f - velSens) + velSens * v.velocity);
@@ -164,7 +163,7 @@ namespace NeoOrganDSP
                     effectiveGain *= 1.6f;
                 }
 
-                float baseFreq = noteFreqs[static_cast<size_t>(note)] * tuningRatio * vibMod;
+                float baseFreq = noteHz[note] * noteBend[note] * tuningRatio * vibMod;
 
                 float voiceSignal = 0.0f;
                 for (int h = 0; h < 16; ++h)

@@ -114,6 +114,8 @@ target_sources(NeoOrgan PRIVATE
     Source/UI/KeyboardComponent.cpp
     Source/UI/HeaderComponent.h
     Source/UI/HeaderComponent.cpp
+    Source/UI/ConsoleComponent.h
+    Source/UI/ConsoleComponent.cpp
     Source/UI/ModelControlsComponent.h
     Source/UI/ModelControlsComponent.cpp
     Source/UI/FxSectionComponent.h

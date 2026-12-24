@@ -48,7 +48,6 @@ namespace NeoOrganDSP
 
         std::array<KeyVoice, 128> voices;
         int activeNoteCount = 0;
-        std::array<float, 128> noteFreqs {};
 
         // Vibrato oscillator
         float vibratoPhase = 0.0f;

@@ -42,6 +42,7 @@ namespace NeoOrganDSP
 
             // 16 Harmonic pipe phases
             std::array<float, 16> harmonicPhases;
+            std::array<float, 16> secondPhases {}; // the harmonium's second, slightly sharp reed
 
             // Chiff & mechanical transient envelopes
             float chiffSamples = 0.0f;
@@ -56,12 +57,14 @@ namespace NeoOrganDSP
 
         std::array<PipeVoice, 128> pipes;
         int activeNoteCount = 0;
-        std::array<float, 128> noteFreqs {};
 
         // Bellows & crank cycle
         float crankPhase = 0.0f;
         float bellowsPressure = 1.0f;
         float tremulantPhase = 0.0f;
+
+        int character = NeoOrganParams::StreetOrgan;
+        void setCharacter(int newCharacter);
 
         // Wooden mechanical tracker noise filter
         OnePoleLPF trackerKnockLPF;

@@ -9,6 +9,7 @@
 #include "../Source/Engine/MidiLearnManager.h"
 #include "../Source/Engine/UndoHistoryManager.h"
 #include "../Source/Engine/PresetManager.h"
+#include "ManualTests.h"
 
 // Dummy AudioProcessor for testing APVTS and PresetManager
 class TestDummyProcessor : public juce::AudioProcessor
@@ -142,7 +143,7 @@ int main(int argc, char* argv[])
     rotary.setSpeedMode(2); // Fast (Tremolo)
     std::vector<float> inL(256, 0.5f), inR(256, 0.5f), outL(256, 0.0f), outR(256, 0.0f);
 
-    for (int block = 0; block < 10; ++block)
+    for (int block = 0; block < 400; ++block) // 2.3 seconds: a real horn takes about one to get going
     {
         rotary.process(inL.data(), inR.data(), outL.data(), outR.data(), 256);
     }
@@ -153,7 +154,7 @@ int main(int argc, char* argv[])
     // Test speed multiplier
     rotary.setSpeedMultiplier(1.5f);
     assert(std::abs(rotary.getSpeedMultiplier() - 1.5f) < 0.001f);
-    for (int block = 0; block < 10; ++block)
+    for (int block = 0; block < 400; ++block) // 2.3 seconds: a real horn takes about one to get going
     {
         rotary.process(inL.data(), inR.data(), outL.data(), outR.data(), 256);
     }
@@ -723,6 +724,8 @@ int main(int argc, char* argv[])
         resetPatch();
     }
     std::cout << "-> [PASS] Performance controls verified." << std::endl;
+
+    ManualTests { apvts }.run();
 
     std::cout << "========================================" << std::endl;
     std::cout << "  ALL TESTS PASSED SUCCESSFULLY!        " << std::endl;

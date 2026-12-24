@@ -254,6 +254,50 @@ namespace NeoOrganParams
         params.push_back(std::make_unique<juce::AudioParameterInt>(
             juce::ParameterID(pitchBendRange, 1), "Pitch Bend Range", 0, 12, 2));
 
+        // Added later: always at the end
+        const auto note = juce::AudioParameterIntAttributes().withStringFromValueFunction([](int v, int) { return juce::MidiMessage::getMidiNoteName(v, true, true, 3); });
+        const auto decibels = juce::AudioParameterFloatAttributes().withLabel("dB");
+        const auto seconds = juce::AudioParameterFloatAttributes().withLabel("s");
+        const juce::StringArray manualModels { "Same as Upper", "Hammond B3", "Vox Continental", "Farfisa Compact", "Barrel Organ", "Neo Spectral" };
+
+        params.push_back(std::make_unique<juce::AudioParameterChoice>(juce::ParameterID(manualMode, 2), "Manuals",
+            juce::StringArray { "One Manual", "Split Keyboard", "MIDI Channels" }, OneManual));
+        params.push_back(std::make_unique<juce::AudioParameterInt>(juce::ParameterID(splitPoint, 2), "Split Point", 1, 127, 60, note));
+        params.push_back(std::make_unique<juce::AudioParameterInt>(juce::ParameterID(pedalSplit, 2), "Pedal Split Point", 0, 127, 36, note));
+        params.push_back(std::make_unique<juce::AudioParameterInt>(juce::ParameterID(lowerOctave, 2), "Lower Octave", -3, 3, 0));
+        params.push_back(std::make_unique<juce::AudioParameterInt>(juce::ParameterID(pedalOctave, 2), "Pedal Octave", -3, 3, 0));
+        params.push_back(std::make_unique<juce::AudioParameterInt>(juce::ParameterID(lowerChannel, 2), "Lower MIDI Channel", 1, 16, 2));
+        params.push_back(std::make_unique<juce::AudioParameterInt>(juce::ParameterID(pedalChannel, 2), "Pedal MIDI Channel", 1, 16, 3));
+        params.push_back(std::make_unique<juce::AudioParameterChoice>(juce::ParameterID(lowerModel, 2), "Lower Organ Model", manualModels, 0));
+        params.push_back(std::make_unique<juce::AudioParameterChoice>(juce::ParameterID(pedalModel, 2), "Pedal Organ Model", manualModels, 0));
+        params.push_back(std::make_unique<juce::AudioParameterBool>(juce::ParameterID(lowerVibrato, 2), "Lower and Pedal Vibrato", true));
+        params.push_back(std::make_unique<juce::AudioParameterFloat>(juce::ParameterID(lowerLevel, 2), "Lower Level", juce::NormalisableRange<float>(-40.0f, 12.0f, 0.1f), 0.0f, decibels));
+        params.push_back(std::make_unique<juce::AudioParameterFloat>(juce::ParameterID(pedalLevel, 2), "Pedal Level", juce::NormalisableRange<float>(-40.0f, 12.0f, 0.1f), 0.0f, decibels));
+        for (size_t d = 0; d < getLowerDrawbarIDs().size(); ++d)
+            params.push_back(std::make_unique<juce::AudioParameterFloat>(juce::ParameterID(getLowerDrawbarIDs()[d], 2),
+                "Lower " + getHarmonicFootages()[static_cast<size_t>(getDrawbarHarmonics()[d])],
+                juce::NormalisableRange<float>(0.0f, 8.0f, 0.01f), d == 2 ? 8.0f : (d == 3 ? 4.0f : 0.0f)));
+        params.push_back(std::make_unique<juce::AudioParameterFloat>(juce::ParameterID(pedal16, 2), "Pedal 16'", juce::NormalisableRange<float>(0.0f, 8.0f, 0.01f), 6.0f));
+        params.push_back(std::make_unique<juce::AudioParameterFloat>(juce::ParameterID(pedal8, 2), "Pedal 8'", juce::NormalisableRange<float>(0.0f, 8.0f, 0.01f), 4.0f));
+
+        params.push_back(std::make_unique<juce::AudioParameterFloat>(juce::ParameterID(rotaryDistance, 2), "Rotary Mic Distance",
+            juce::NormalisableRange<float>(0.1f, 3.0f, 0.01f, 0.5f), 0.5f, juce::AudioParameterFloatAttributes().withLabel("m")));
+        params.push_back(std::make_unique<juce::AudioParameterFloat>(juce::ParameterID(rotaryHornRamp, 2), "Rotary Horn Ramp",
+            juce::NormalisableRange<float>(0.05f, 10.0f, 0.01f, 0.4f), 1.0f, seconds));
+        params.push_back(std::make_unique<juce::AudioParameterFloat>(juce::ParameterID(rotaryDrumRamp, 2), "Rotary Drum Ramp",
+            juce::NormalisableRange<float>(0.05f, 15.0f, 0.01f, 0.4f), 4.5f, seconds));
+        params.push_back(std::make_unique<juce::AudioParameterFloat>(juce::ParameterID(hammondAge, 2), "Tonewheel Age", 0.0f, 1.0f, 0.0f));
+        params.push_back(std::make_unique<juce::AudioParameterBool>(juce::ParameterID(hammondGears, 2), "Tonewheel Gear Tuning", false));
+        params.push_back(std::make_unique<juce::AudioParameterChoice>(juce::ParameterID(barrelCharacter, 2), "Barrel Organ Type",
+            juce::StringArray { "Street Organ", "Church Organ", "Harmonium" }, StreetOrgan));
+        params.push_back(std::make_unique<juce::AudioParameterChoice>(juce::ParameterID(cabinet, 2), "Cabinet", getCabinetNames(), 0));
+        params.push_back(std::make_unique<juce::AudioParameterBool>(juce::ParameterID(presetKeys, 2), "Registration Keys", false));
+        params.push_back(std::make_unique<juce::AudioParameterInt>(juce::ParameterID(presetKeyBase, 2), "First Registration Key", 0, 108, 24, note));
+        params.push_back(std::make_unique<juce::AudioParameterBool>(juce::ParameterID(mpe, 2), "MPE", false));
+        params.push_back(std::make_unique<juce::AudioParameterInt>(juce::ParameterID(mpeBend, 2), "MPE Bend Range", 1, 96, 48));
+        params.push_back(std::make_unique<juce::AudioParameterBool>(juce::ParameterID(rollPlay, 2), "Play Roll", false));
+        params.push_back(std::make_unique<juce::AudioParameterBool>(juce::ParameterID(rollLoop, 2), "Loop Roll", true));
+
         return { params.begin(), params.end() };
     }
 }

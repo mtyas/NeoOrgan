@@ -206,6 +206,70 @@ namespace NeoOrganParams
     inline const juce::String velocitySens    = "velocity_sens";
     inline const juce::String pitchBendRange  = "pitch_bend_range";
 
+    // Lower manual and pedals, and everything added after them. In the layout these come last, so that
+    // automation in older projects keeps its place.
+    inline const juce::String manualMode      = "manual_mode";
+    inline const juce::String splitPoint      = "split_point";
+    inline const juce::String pedalSplit      = "pedal_split";
+    inline const juce::String lowerOctave     = "lower_octave";
+    inline const juce::String pedalOctave     = "pedal_octave";
+    inline const juce::String lowerChannel    = "lower_channel";
+    inline const juce::String pedalChannel    = "pedal_channel";
+    inline const juce::String lowerModel      = "lower_model";
+    inline const juce::String pedalModel      = "pedal_model";
+    inline const juce::String lowerVibrato    = "lower_vibrato";
+    inline const juce::String lowerLevel      = "lower_level";
+    inline const juce::String pedalLevel      = "pedal_level";
+    inline const juce::String pedal16         = "pedal_drawbar_16";
+    inline const juce::String pedal8          = "pedal_drawbar_8";
+    inline const juce::String rotaryDistance  = "rotary_distance";
+    inline const juce::String rotaryHornRamp  = "rotary_horn_ramp";
+    inline const juce::String rotaryDrumRamp  = "rotary_drum_ramp";
+    inline const juce::String hammondAge      = "hammond_age";
+    inline const juce::String hammondGears    = "hammond_gears";
+    inline const juce::String barrelCharacter = "barrel_character";
+    inline const juce::String cabinet         = "cabinet";
+    inline const juce::String presetKeys      = "preset_keys";
+    inline const juce::String presetKeyBase   = "preset_key_base";
+    inline const juce::String mpe             = "mpe";
+    inline const juce::String mpeBend         = "mpe_bend";
+    inline const juce::String rollPlay        = "roll_play";
+    inline const juce::String rollLoop        = "roll_loop";
+
+    // The lower manual's nine drawbars, 16' to 1'
+    inline const std::array<juce::String, 9>& getLowerDrawbarIDs()
+    {
+        static const std::array<juce::String, 9> ids = {
+            "lower_drawbar_16", "lower_drawbar_5_13", "lower_drawbar_8", "lower_drawbar_4", "lower_drawbar_2_23",
+            "lower_drawbar_2", "lower_drawbar_1_35", "lower_drawbar_1_13", "lower_drawbar_1"
+        };
+        return ids;
+    }
+
+    // Which of the 16 harmonics each of the nine drawbars is
+    inline const std::array<int, 9>& getDrawbarHarmonics()
+    {
+        static const std::array<int, 9> harmonics = { 0, 2, 3, 4, 6, 7, 8, 9, 11 };
+        return harmonics;
+    }
+
+    enum ManualMode { OneManual = 0, SplitKeyboard, MidiChannels };
+    enum BarrelCharacter { StreetOrgan = 0, ChurchOrgan, Harmonium };
+
+    inline const juce::StringArray& getCabinetNames()
+    {
+        static const juce::StringArray names { "No Cabinet", "Combo 1x12", "Stack 4x12", "Church PA", "Pocket Radio" };
+        return names;
+    }
+
+    // How the player's keyboards are set up. Changing presets leaves these alone.
+    inline const juce::StringArray& getSetupIDs()
+    {
+        static const juce::StringArray ids { manualMode, splitPoint, pedalSplit, lowerOctave, pedalOctave, lowerChannel, pedalChannel,
+                                             presetKeys, presetKeyBase, mpe, mpeBend, rollPlay, rollLoop };
+        return ids;
+    }
+
     // 16 Harmonic LFO Matrix Parameters
     inline juce::String getLfoWaveId(int harmonicIndex)
     {

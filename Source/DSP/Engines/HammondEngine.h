@@ -53,6 +53,7 @@ namespace NeoOrganDSP
             float clickAmp = 0.0f;
             // Release click
             float releaseClickSamples = 0.0f;
+            bool bent = false; // plays on its own oscillators while it is bent away from the wheels
         };
         std::array<KeyState, 128> keyStates;
         int activeNoteCount = 0;
@@ -66,6 +67,19 @@ namespace NeoOrganDSP
         // Random noise generator for multi-contact key click
         std::mt19937 rng { 1337 };
         std::uniform_real_distribution<float> clickDist { -1.0f, 1.0f };
+
+        // A tonewheel can't bend for one key alone, so in MPE a bent key gets sixteen wheels of its own
+        struct BentKey
+        {
+            std::array<float, 16> phases {}, gains {};
+            bool sounding = false;
+        };
+        std::array<BentKey, 128> bentKeys;
+        void updateWheelSpeeds(bool gears);
+        void renderBentKeys(float* outputL, float* outputR, int numSamples, const float* harmonicGains, float velSens);
+
+        // How each wheel of a well-used organ differs from new, from -1 to 1
+        std::array<float, NUM_TONEWHEELS> wheelWear;
 
         // Continuous tonewheel gains for zero-click smooth block interpolation
         std::array<float, NUM_TONEWHEELS> wheelCurrentGains;

@@ -25,6 +25,8 @@ namespace NeoOrganDSP
         void setBalance(float hornDrumBalance); // 0 = all drum, 1 = all horn
         void setStereoWidth(float width);
         void setMix(float mix);
+        void setMicDistance(float metres); // 0.5 is the classic close pair
+        void setRampTimes(float hornSeconds, float drumSeconds); // to get from slow to fast
 
         void process(const float* inputL, const float* inputR, float* outputL, float* outputR, int numSamples);
 
@@ -44,11 +46,14 @@ namespace NeoOrganDSP
         static constexpr float DRUM_SLOW_HZ = 0.58f;  // ~35 RPM
         static constexpr float DRUM_FAST_HZ = 5.70f;  // ~342 RPM
 
-        // Inertia acceleration/deceleration coefficients
-        float hornAccelRate = 0.0008f;
-        float hornDecelRate = 0.0006f;
-        float drumAccelRate = 0.0002f;
-        float drumDecelRate = 0.00015f;
+        // How long the rotors take to change speed: a light horn, and a heavy drum on a slipping belt
+        float hornRampSeconds = 1.0f;
+        float drumRampSeconds = 4.5f;
+
+        // What the microphones hear, for their distance: the swing in level, and the room
+        float targetSwing = 1.0f, swing = 1.0f;
+        float targetRoom = 0.0f, room = 0.0f;
+        OnePoleLPF roomToneL, roomToneR;
 
         int speedMode = 1; // 1 = Slow
         float targetHornSpeed = HORN_SLOW_HZ;

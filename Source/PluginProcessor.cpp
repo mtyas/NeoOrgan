@@ -6,14 +6,7 @@ NeoOrganAudioProcessor::NeoOrganAudioProcessor()
       apvts(*this, nullptr, "Parameters", NeoOrganParams::createParameterLayout()),
       presetManager(apvts)
 {
-    // Register parameter listener for all parameters to support Undo/Redo tracking
-    for (auto* param : getParameters())
-    {
-        if (auto* p = dynamic_cast<juce::AudioProcessorParameterWithID*>(param))
-        {
-            apvts.addParameterListener(p->paramID, this);
-        }
-    }
+    addListener(this);
 
     midiLearn.attach(apvts);
     presetManager.initialize();
@@ -24,13 +17,7 @@ NeoOrganAudioProcessor::NeoOrganAudioProcessor()
 NeoOrganAudioProcessor::~NeoOrganAudioProcessor()
 {
     stopTimer();
-    for (auto* param : getParameters())
-    {
-        if (auto* p = dynamic_cast<juce::AudioProcessorParameterWithID*>(param))
-        {
-            apvts.removeParameterListener(p->paramID, this);
-        }
-    }
+    removeListener(this);
 }
 
 const juce::String NeoOrganAudioProcessor::getName() const
@@ -86,6 +73,14 @@ void NeoOrganAudioProcessor::changeProgramName(int index, const juce::String& ne
 void NeoOrganAudioProcessor::prepareToPlay(double sampleRate, int samplesPerBlock)
 {
     synth.prepare(sampleRate, samplesPerBlock);
+    blockMidi.ensureSize(16384);
+}
+
+void NeoOrganAudioProcessor::playKey(int note, float velocity)
+{
+    const auto scope = screenKeys.write(1);
+    if (scope.blockSize1 > 0)
+        screenKeyData[static_cast<size_t>(scope.startIndex1)] = { note, velocity };
 }
 
 void NeoOrganAudioProcessor::releaseResources()
@@ -124,8 +119,26 @@ void NeoOrganAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce
 
     // 2. Synthesize audio, stopping at each MIDI event so notes start on their exact sample
     const int numSamples = buffer.getNumSamples();
+    blockMidi.clear();
+    {
+        const auto scope = screenKeys.read(screenKeys.getNumReady());
+        scope.forEach([this](int i)
+        {
+            const auto [note, velocity] = screenKeyData[static_cast<size_t>(i)];
+            blockMidi.addEvent(velocity > 0.0f ? juce::MidiMessage::noteOn(1, note, velocity) : juce::MidiMessage::noteOff(1, note), 0);
+        });
+    }
+    if (numSamples > 0)
+    {
+        const auto value = [this](const juce::String& id) { return apvts.getRawParameterValue(id)->load(); };
+        // The crank's middle speed plays the roll as it was written
+        roll.process(blockMidi, numSamples, getSampleRate(), value(NeoOrganParams::rollPlay) > 0.5f, value(NeoOrganParams::rollLoop) > 0.5f,
+                     value(NeoOrganParams::barrelCrankSpeed) / 1.8f, playheadInfo.isPlaying ? std::max(0.0, playheadInfo.ppqPosition) : -1.0, playheadInfo.bpm);
+    }
+    blockMidi.addEvents(midiMessages, 0, -1, 0);
+
     synth.beginBlock(numSamples, apvts, playheadInfo);
-    for (const auto metadata : midiMessages)
+    for (const auto metadata : blockMidi)
     {
         synth.renderKeyboard(juce::jlimit(0, numSamples, metadata.samplePosition));
 
@@ -150,9 +163,8 @@ void NeoOrganAudioProcessor::timerCallback()
     }
 }
 
-void NeoOrganAudioProcessor::parameterChanged(const juce::String& parameterID, float newValue)
+void NeoOrganAudioProcessor::audioProcessorParameterChanged(juce::AudioProcessor*, int, float)
 {
-    juce::ignoreUnused(parameterID, newValue);
     if (!undoHistory.isPerforming())
     {
         lastParamChangeTime.store(juce::Time::getMillisecondCounter());
@@ -186,6 +198,16 @@ void NeoOrganAudioProcessor::getStateInformation(juce::MemoryBlock& destData)
     // 2. MIDI Learn mappings
     midiLearn.saveToXml(xml);
 
+    // 3. Tuning, stored registrations and the paper roll
+    xml.createNewChildElement("Tuning")->setAttribute("data", synth.getTuning().toText());
+    xml.createNewChildElement("Registrations")->setAttribute("levels", synth.getRegistrations().toText());
+    if (roll.isLoaded())
+    {
+        auto* rollXml = xml.createNewChildElement("Roll");
+        rollXml->setAttribute("name", roll.getName());
+        rollXml->addTextElement(roll.getSource().toBase64Encoding());
+    }
+
     copyXmlToBinary(xml, destData);
 }
 
@@ -199,12 +221,26 @@ void NeoOrganAudioProcessor::setStateInformation(const void* data, int sizeInByt
             auto vt = juce::ValueTree::fromXml(*paramXml);
             if (vt.isValid())
             {
+                PresetManager::completeState(vt, apvts, false);
                 apvts.replaceState(vt);
                 undoHistory.reset(vt);
             }
         }
 
         midiLearn.loadFromXml(*xml);
+
+        const auto attribute = [&xml](const char* child, const char* name)
+        {
+            const auto* e = xml->getChildByName(child);
+            return e != nullptr ? e->getStringAttribute(name) : juce::String();
+        };
+        synth.getTuning().fromText(attribute("Tuning", "data"));
+        synth.getRegistrations().fromText(attribute("Registrations", "levels"));
+        juce::MemoryBlock rollData;
+        if (const auto* rollXml = xml->getChildByName("Roll"); rollXml != nullptr && rollData.fromBase64Encoding(rollXml->getAllSubText()))
+            roll.load(rollData, rollXml->getStringAttribute("name"));
+        else
+            roll.clear();
     }
 }
 

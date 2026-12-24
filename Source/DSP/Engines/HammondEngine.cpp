@@ -37,6 +37,9 @@ namespace NeoOrganDSP
         wheelPhases.fill(0.0f);
         wheelPhaseIncs.fill(0.0f);
         wheelCurrentGains.fill(0.0f);
+        std::mt19937 wearRng { 1954 };
+        for (auto& w : wheelWear)
+            w = clickDist(wearRng);
         for (auto& ks : keyStates)
         {
             ks = KeyState();
@@ -48,11 +51,62 @@ namespace NeoOrganDSP
         juce::ignoreUnused(maxBlockSize);
         currentSampleRate = (sampleRate > 0.0) ? sampleRate : 44100.0;
 
+        updateWheelSpeeds(false);
+        reset();
+    }
+
+    void HammondEngine::updateWheelSpeeds(bool gears)
+    {
+        // The B3's gear ratios, C to B. Wheels have 2 teeth in the lowest octave and twice as many in each
+        // octave above. No wheel could have 256, so the top seven have 192 and borrow gears from F up.
+        static constexpr float ratios[12] = { 85.0f / 104.0f, 71.0f / 82.0f, 67.0f / 73.0f, 105.0f / 108.0f, 103.0f / 100.0f, 84.0f / 77.0f,
+                                              74.0f / 64.0f, 98.0f / 80.0f, 96.0f / 74.0f, 88.0f / 64.0f, 67.0f / 46.0f, 108.0f / 70.0f };
         for (int i = 0; i < NUM_TONEWHEELS; ++i)
         {
-            wheelPhaseIncs[i] = TWO_PI * HAMMOND_TONEWHEEL_FREQS[i] / static_cast<float>(currentSampleRate);
+            float hz = HAMMOND_TONEWHEEL_FREQS[i];
+            if (hasOwnTuning)
+                hz = noteHz[std::min(127, i + 24)];
+            else if (gears)
+                hz = i < 84 ? 20.0f * ratios[i % 12] * static_cast<float>(2 << (i / 12)) : 20.0f * ratios[i - 84 + 5] * 192.0f;
+            wheelPhaseIncs[i] = TWO_PI * hz / static_cast<float>(currentSampleRate);
         }
-        reset();
+    }
+
+    void HammondEngine::renderBentKeys(float* outputL, float* outputR, int numSamples, const float* harmonicGains, float velSens)
+    {
+        const float alpha = 1.0f - std::exp(-static_cast<float>(numSamples) / (static_cast<float>(currentSampleRate) * 0.005f));
+        for (int note = 24; note <= 108; ++note)
+        {
+            const auto& ks = keyStates[note];
+            auto& b = bentKeys[static_cast<size_t>(note)];
+            if (!ks.bent && !b.sounding) continue;
+
+            const float velocity = ((1.0f - velSens) + velSens * ks.velocity) * noteLevel[note];
+            b.sounding = false;
+            for (int h = 0; h < 16; ++h)
+            {
+                const auto i = static_cast<size_t>(h);
+                const float target = (ks.isDown && ks.bent && harmonicGains[h] > 0.0001f) ? harmonicGains[h] * velocity : 0.0f;
+                if (target == 0.0f && b.gains[i] < 1.0e-5f) { b.gains[i] = 0.0f; continue; }
+                b.sounding = true;
+
+                const float inc = wheelPhaseIncs[getTonewheelForHarmonic(note, h)] * noteBend[note] * tuningRatio;
+                if (inc >= PI) { b.gains[i] = 0.0f; continue; }
+                const float step = (target - b.gains[i]) * alpha / static_cast<float>(numSamples);
+                float gain = b.gains[i], phase = b.phases[i];
+                for (int s = 0; s < numSamples; ++s)
+                {
+                    const float x = std::sin(phase) * gain * 0.050f;
+                    outputL[s] += x;
+                    outputR[s] += x;
+                    gain += step;
+                    phase += inc;
+                    if (phase >= TWO_PI) phase -= TWO_PI;
+                }
+                b.gains[i] = gain;
+                b.phases[i] = phase;
+            }
+        }
     }
 
     void HammondEngine::reset()
@@ -64,7 +118,9 @@ namespace NeoOrganDSP
             ks.targetGain = 0.0f;
             ks.clickSamplesRemaining = 0.0f;
             ks.releaseClickSamples = 0.0f;
+            ks.bent = false;
         }
+        bentKeys.fill({});
         wheelCurrentGains.fill(0.0f);
         activeNoteCount = 0;
         percussionArmed = true;
@@ -224,6 +280,20 @@ namespace NeoOrganDSP
         percussionDecayCoeff = std::exp(-1.0f / (static_cast<float>(currentSampleRate) * decayTimeMs * 0.001f));
         float percGain = (percVolume == 0) ? 0.7f : 1.2f;
 
+        updateWheelSpeeds(params.hammondGears->load() > 0.5f);
+
+        // Keys that MPE bends leave the shared wheels, taking their phases along so nothing jumps
+        for (int note = 24; note <= 108; ++note)
+        {
+            auto& ks = keyStates[note];
+            const bool bend = std::abs(noteBend[note] - 1.0f) > 1.0e-5f;
+            if (ks.isDown && bend && !ks.bent)
+                for (int h = 0; h < 16; ++h)
+                    bentKeys[static_cast<size_t>(note)].phases[static_cast<size_t>(h)] = wheelPhases[getTonewheelForHarmonic(note, h)];
+            if (ks.isDown) ks.bent = bend;
+        }
+        renderBentKeys(outputL, outputR, numSamples, harmonicGains, velSens);
+
         // 2. Compute target wheel gains for all 91 tonewheels
         std::array<float, NUM_TONEWHEELS> wheelTargetGains;
         wheelTargetGains.fill(0.0f);
@@ -231,10 +301,10 @@ namespace NeoOrganDSP
         for (int note = 24; note <= 108; ++note)
         {
             const auto& ks = keyStates[note];
-            if (!ks.isDown)
+            if (!ks.isDown || ks.bent)
                 continue;
 
-            float keyVel = (velSens > 0.01f) ? ((1.0f - velSens) + velSens * ks.velocity) : 1.0f;
+            float keyVel = ((velSens > 0.01f) ? ((1.0f - velSens) + velSens * ks.velocity) : 1.0f) * noteLevel[note];
 
             for (int h = 0; h < 16; ++h)
             {
@@ -258,6 +328,24 @@ namespace NeoOrganDSP
                     if (w >= 12) finalTargetGains[w - 12] += tg * crosstalkLevel;
                     if (w + 12 < NUM_TONEWHEELS) finalTargetGains[w + 12] += tg * crosstalkLevel;
                 }
+            }
+        }
+
+        // Age: magnets weaken unevenly, wheels leak into their neighbours in the same bin, and all of them
+        // whisper through the wiring
+        const float age = params.hammondAge->load();
+        if (age > 0.001f)
+        {
+            const auto fresh = finalTargetGains;
+            for (int w = 0; w < NUM_TONEWHEELS; ++w)
+            {
+                const auto i = static_cast<size_t>(w);
+                float leak = 0.0f;
+                for (const int neighbour : { w - 24, w - 1, w + 1, w + 24 })
+                    if (neighbour >= 0 && neighbour < NUM_TONEWHEELS)
+                        leak += fresh[static_cast<size_t>(neighbour)];
+                finalTargetGains[i] = fresh[i] * (1.0f + age * 0.45f * wheelWear[i]) + leak * age * 0.012f
+                                    + (activeNoteCount > 0 ? age * 0.0025f * (1.2f + wheelWear[i]) : 0.0f);
             }
         }
 

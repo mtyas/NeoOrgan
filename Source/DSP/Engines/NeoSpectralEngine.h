@@ -53,7 +53,6 @@ namespace NeoOrganDSP
 
         std::array<NeoVoice, 128> voices;
         int activeNoteCount = 0;
-        std::array<float, 128> noteFreqs {};
 
         // LFO
         float lfoPhase = 0.0f;

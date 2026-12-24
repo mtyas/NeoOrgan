@@ -28,6 +28,10 @@ public:
     juce::String getCurrentPresetName() const { return currentPresetName; }
 
     bool loadPreset(int index);
+    /** Files from older versions lack the newer parameters, which would otherwise keep whatever they are now.
+        A preset (not a project) also leaves the player's keyboard setup alone, and the lower manual and pedals if it doesn't know them. */
+    static void completeState(juce::ValueTree& state, juce::AudioProcessorValueTreeState& apvts, bool isPreset);
+
     bool loadPresetFromFile(const juce::File& file, bool copyToUserFolder = false);
     bool saveCurrentPreset(const juce::String& presetName, const juce::String& category = "User");
     bool overwriteCurrentPreset();

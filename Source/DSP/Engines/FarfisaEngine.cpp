@@ -28,7 +28,6 @@ namespace NeoOrganDSP
             v.currentGain = 0.0f;
             v.targetGain = 0.0f;
             v.harmonicPhases.fill(0.0f);
-            noteFreqs[static_cast<size_t>(i)] = midiToFreq(i);
             v.oboeBandpass.setCutoff(1800.0f, static_cast<float>(currentSampleRate));
             v.oboeBandpass.reset();
         }
@@ -175,13 +174,13 @@ namespace NeoOrganDSP
                 if (v.currentGain < 0.0001f)
                     continue;
 
-                float effectiveGain = v.currentGain * repeatGate;
+                float effectiveGain = v.currentGain * noteLevel[note] * repeatGate;
                 if (velSens > 0.01f)
                 {
                     effectiveGain *= ((1.0f - velSens) + velSens * v.velocity);
                 }
 
-                const float baseFreq = noteFreqs[static_cast<size_t>(note)] * tuningRatio;
+                const float baseFreq = noteHz[note] * noteBend[note] * tuningRatio;
 
                 float voiceSignal = 0.0f;
                 for (int h = 0; h < 16; ++h)

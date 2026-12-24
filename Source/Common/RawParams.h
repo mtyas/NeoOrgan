@@ -85,6 +85,35 @@ namespace NeoOrganParams
         std::atomic<float>* voxVibratoRate = nullptr;
         std::atomic<float>* voxWaveBlend = nullptr;
 
+        std::atomic<float>* manualMode = nullptr;
+        std::atomic<float>* splitPoint = nullptr;
+        std::atomic<float>* pedalSplit = nullptr;
+        std::atomic<float>* lowerOctave = nullptr;
+        std::atomic<float>* pedalOctave = nullptr;
+        std::atomic<float>* lowerChannel = nullptr;
+        std::atomic<float>* pedalChannel = nullptr;
+        std::atomic<float>* lowerModel = nullptr;
+        std::atomic<float>* pedalModel = nullptr;
+        std::atomic<float>* lowerVibrato = nullptr;
+        std::atomic<float>* lowerLevel = nullptr;
+        std::atomic<float>* pedalLevel = nullptr;
+        std::atomic<float>* pedal16 = nullptr;
+        std::atomic<float>* pedal8 = nullptr;
+        std::atomic<float>* rotaryDistance = nullptr;
+        std::atomic<float>* rotaryHornRamp = nullptr;
+        std::atomic<float>* rotaryDrumRamp = nullptr;
+        std::atomic<float>* hammondAge = nullptr;
+        std::atomic<float>* hammondGears = nullptr;
+        std::atomic<float>* barrelCharacter = nullptr;
+        std::atomic<float>* cabinet = nullptr;
+        std::atomic<float>* presetKeys = nullptr;
+        std::atomic<float>* presetKeyBase = nullptr;
+        std::atomic<float>* mpe = nullptr;
+        std::atomic<float>* mpeBend = nullptr;
+        std::atomic<float>* rollPlay = nullptr;
+        std::atomic<float>* rollLoop = nullptr;
+
+        std::array<Value, 9> lowerDrawbars {};
         std::array<Value, 16> harmonics {};
         std::array<Value, 16> lfoWave {}, lfoDepth {}, lfoSync {}, lfoRate {}, lfoDiv {};
 
@@ -165,6 +194,36 @@ namespace NeoOrganParams
             voxVibratoDepth = apvts.getRawParameterValue(NeoOrganParams::voxVibratoDepth);
             voxVibratoRate = apvts.getRawParameterValue(NeoOrganParams::voxVibratoRate);
             voxWaveBlend = apvts.getRawParameterValue(NeoOrganParams::voxWaveBlend);
+
+            manualMode = apvts.getRawParameterValue(NeoOrganParams::manualMode);
+            splitPoint = apvts.getRawParameterValue(NeoOrganParams::splitPoint);
+            pedalSplit = apvts.getRawParameterValue(NeoOrganParams::pedalSplit);
+            lowerOctave = apvts.getRawParameterValue(NeoOrganParams::lowerOctave);
+            pedalOctave = apvts.getRawParameterValue(NeoOrganParams::pedalOctave);
+            lowerChannel = apvts.getRawParameterValue(NeoOrganParams::lowerChannel);
+            pedalChannel = apvts.getRawParameterValue(NeoOrganParams::pedalChannel);
+            lowerModel = apvts.getRawParameterValue(NeoOrganParams::lowerModel);
+            pedalModel = apvts.getRawParameterValue(NeoOrganParams::pedalModel);
+            lowerVibrato = apvts.getRawParameterValue(NeoOrganParams::lowerVibrato);
+            lowerLevel = apvts.getRawParameterValue(NeoOrganParams::lowerLevel);
+            pedalLevel = apvts.getRawParameterValue(NeoOrganParams::pedalLevel);
+            pedal16 = apvts.getRawParameterValue(NeoOrganParams::pedal16);
+            pedal8 = apvts.getRawParameterValue(NeoOrganParams::pedal8);
+            rotaryDistance = apvts.getRawParameterValue(NeoOrganParams::rotaryDistance);
+            rotaryHornRamp = apvts.getRawParameterValue(NeoOrganParams::rotaryHornRamp);
+            rotaryDrumRamp = apvts.getRawParameterValue(NeoOrganParams::rotaryDrumRamp);
+            hammondAge = apvts.getRawParameterValue(NeoOrganParams::hammondAge);
+            hammondGears = apvts.getRawParameterValue(NeoOrganParams::hammondGears);
+            barrelCharacter = apvts.getRawParameterValue(NeoOrganParams::barrelCharacter);
+            cabinet = apvts.getRawParameterValue(NeoOrganParams::cabinet);
+            presetKeys = apvts.getRawParameterValue(NeoOrganParams::presetKeys);
+            presetKeyBase = apvts.getRawParameterValue(NeoOrganParams::presetKeyBase);
+            mpe = apvts.getRawParameterValue(NeoOrganParams::mpe);
+            mpeBend = apvts.getRawParameterValue(NeoOrganParams::mpeBend);
+            rollPlay = apvts.getRawParameterValue(NeoOrganParams::rollPlay);
+            rollLoop = apvts.getRawParameterValue(NeoOrganParams::rollLoop);
+            for (size_t d = 0; d < lowerDrawbars.size(); ++d)
+                lowerDrawbars[d] = apvts.getRawParameterValue(getLowerDrawbarIDs()[d]);
 
             for (int h = 0; h < 16; ++h)
             {

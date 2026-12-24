@@ -22,7 +22,6 @@ namespace NeoOrganDSP
     void NeoSpectralEngine::reset()
     {
         for (int i = 0; i < 128; ++i)
-            noteFreqs[static_cast<size_t>(i)] = midiToFreq(i);
 
         for (auto& v : voices)
         {
@@ -207,13 +206,13 @@ namespace NeoOrganDSP
 
                 v.envValue *= envDecay;
 
-                float effectiveGain = v.currentGain;
+                float effectiveGain = v.currentGain * noteLevel[note];
                 if (velSens > 0.01f)
                 {
                     effectiveGain *= ((1.0f - velSens) + velSens * v.velocity);
                 }
 
-                const float baseFreq = noteFreqs[static_cast<size_t>(note)] * tuningRatio;
+                const float baseFreq = noteHz[note] * noteBend[note] * tuningRatio;
 
                 // Modulate filter cutoff per voice. The envelope and LFO are far slower than audio, so
                 // updating the coefficients every 8 samples is inaudible and saves a pow and two tans.

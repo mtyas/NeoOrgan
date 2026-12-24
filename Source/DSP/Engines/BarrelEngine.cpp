@@ -1,6 +1,7 @@
 #include "BarrelEngine.h"
 #include "../../Common/ParameterIDs.h"
 #include <cmath>
+#include <utility>
 
 namespace NeoOrganDSP
 {
@@ -34,7 +35,6 @@ namespace NeoOrganDSP
             p.releaseKnockSamples = 0.0f;
 
             float noteFreq = midiToFreq(i);
-            noteFreqs[static_cast<size_t>(i)] = noteFreq;
             // Wooden pipe acoustic body filter: rolls off harsh high frequencies with a warm wooden shelf
             p.woodBodyLPF.setCutoff(std::clamp(noteFreq * 2.8f, 250.0f, 6500.0f), static_cast<float>(currentSampleRate));
             p.woodBodyLPF.reset();
@@ -53,6 +53,19 @@ namespace NeoOrganDSP
         tremulantPhase = 0.0f;
         trackerKnockLPF.reset();
         currentHarmonicGains.fill(0.0f);
+        if (const int kept = std::exchange(character, static_cast<int>(NeoOrganParams::StreetOrgan)); kept != character)
+            setCharacter(kept);
+    }
+
+    void BarrelEngine::setCharacter(int newCharacter)
+    {
+        if (newCharacter == character) return;
+        character = newCharacter;
+        // Metal pipes and open reeds are brighter than wooden pipes
+        const float ratio = character == NeoOrganParams::StreetOrgan ? 2.8f : (character == NeoOrganParams::ChurchOrgan ? 7.0f : 6.0f);
+        const float top = character == NeoOrganParams::StreetOrgan ? 6500.0f : 9500.0f;
+        for (int i = 0; i < 128; ++i)
+            pipes[static_cast<size_t>(i)].woodBodyLPF.setCutoff(std::clamp(midiToFreq(i) * ratio, 250.0f, top), static_cast<float>(currentSampleRate));
     }
 
     void BarrelEngine::noteOn(int midiNote, float velocity)
@@ -138,6 +151,9 @@ namespace NeoOrganDSP
             currentHarmonicGains[h] = targetG;
         }
 
+        setCharacter(static_cast<int>(params.barrelCharacter->load()));
+        const bool church = character == NeoOrganParams::ChurchOrgan, harmonium = character == NeoOrganParams::Harmonium;
+
         const auto& harmRatios = NeoOrganParams::getHarmonicRatios();
 
         float bellowsSagAmount = params.barrelBellowsSag->load();
@@ -151,10 +167,10 @@ namespace NeoOrganDSP
         const float invSampleRate = 1.0f / static_cast<float>(currentSampleRate);
         const float crankInc = TWO_PI * crankSpeed * invSampleRate;
         const float tremulantInc = TWO_PI * 5.0f * invSampleRate; // Sweet French tremulant ~5.0 Hz
-        const float gainSmooth = 1.0f - std::exp(-1.0f / (static_cast<float>(currentSampleRate) * 0.012f)); // ~12ms smooth pipe speech onset
+        const float gainSmooth = 1.0f - std::exp(-1.0f / (static_cast<float>(currentSampleRate) * (church ? 0.030f : (harmonium ? 0.045f : 0.012f)))); // pipes and reeds take a moment to speak
 
         // Target bellows air sag based on active voice count: each open pipe draws wind from reservoir
-        float targetPressure = 1.0f - std::min(static_cast<float>(activeNoteCount) * 0.035f * bellowsSagAmount, 0.20f);
+        float targetPressure = 1.0f - std::min(static_cast<float>(activeNoteCount) * (church ? 0.012f : 0.035f) * bellowsSagAmount, 0.20f);
         // (~0.7 s time constant, whatever the block size)
         bellowsPressure += (targetPressure - bellowsPressure)
                          * (1.0f - std::exp(-static_cast<float>(numSamples) / (static_cast<float>(currentSampleRate) * 0.71f)));
@@ -165,6 +181,8 @@ namespace NeoOrganDSP
             crankPhase += crankInc;
             if (crankPhase >= TWO_PI) crankPhase -= TWO_PI;
             float crankMod = 1.0f + 0.025f * std::sin(crankPhase) + 0.012f * std::sin(2.0f * crankPhase);
+            if (church) crankMod = 1.0f; // the blower's wind is steady
+            else if (harmonium) crankMod = 1.0f + 0.045f * std::sin(crankPhase); // feet on the bellows
 
             // Tremulant modulation (gentle air pressure throb)
             float tremMod = 1.0f;
@@ -194,13 +212,13 @@ namespace NeoOrganDSP
                 if (p.currentGain < 0.0001f && p.chiffSamples <= 0.0f && p.releaseKnockSamples <= 0.0f)
                     continue;
 
-                float effectiveGain = p.currentGain * currentAir;
+                float effectiveGain = p.currentGain * noteLevel[note] * currentAir;
                 if (velSens > 0.01f)
                 {
                     effectiveGain *= ((1.0f - velSens) + velSens * p.velocity);
                 }
 
-                float baseFreq = noteFreqs[static_cast<size_t>(note)] * tuningRatio * pitchSag;
+                float baseFreq = noteHz[note] * noteBend[note] * tuningRatio * pitchSag;
 
                 float pipeSignal = 0.0f;
                 for (int h = 0; h < 16; ++h)
@@ -221,6 +239,17 @@ namespace NeoOrganDSP
                     float flue3rd  = std::sin(3.0f * ph) * 0.28f;
                     float flue5th  = std::sin(5.0f * ph) * 0.08f;
                     float woodenPipe = (flueFund + flue3rd + flue5th);
+                    if (church) // open metal pipes have every overtone
+                        woodenPipe = flueFund + 0.30f * std::sin(2.0f * ph) + 0.12f * std::sin(3.0f * ph) + 0.05f * std::sin(4.0f * ph);
+                    else if (harmonium)
+                    {
+                        // Two sets of free reeds, one a little sharp, beat slowly against each other
+                        auto& ph2 = p.secondPhases[h];
+                        ph2 += inc * 1.0022f;
+                        if (ph2 >= TWO_PI) ph2 -= TWO_PI;
+                        const auto reedSet = [](float x) { return std::sin(x) + 0.55f * std::sin(2.0f * x) + 0.38f * std::sin(3.0f * x) + 0.22f * std::sin(4.0f * x) + 0.14f * std::sin(5.0f * x); };
+                        woodenPipe = 0.62f * reedSet(ph) + 0.24f * reedSet(ph2);
+                    }
 
                     // Brassy Reed Pipe Model: asymmetric pulse through resonator
                     float reedPulse = (ph < 0.45f * TWO_PI) ? 0.8f : -0.2f;
@@ -238,20 +267,21 @@ namespace NeoOrganDSP
                 pipeSignal = p.woodBodyLPF.process(pipeSignal);
 
                 // Wind turbulence breath noise
-                float breath = p.breathFilter.process(noiseDist(rng)) * 0.035f;
+                float breath = p.breathFilter.process(noiseDist(rng)) * (harmonium ? 0.012f : 0.035f);
                 pipeSignal += breath;
 
                 // Pipe chiff transient
                 if (p.chiffSamples > 0.0f)
                 {
                     float chiffNorm = p.chiffSamples / (currentSampleRate * 0.022f);
-                    float chiffNoise = p.breathFilter.process(noiseDist(rng)) * chiffNorm * 0.12f;
+                    float chiffNoise = p.breathFilter.process(noiseDist(rng)) * chiffNorm * (church ? 0.22f : (harmonium ? 0.0f : 0.12f));
                     pipeSignal += chiffNoise;
                     p.chiffSamples -= 1.0f;
                 }
 
                 // Stereo acoustic facade dispersion
                 float pipePan = (static_cast<float>(note - 24) / 84.0f) * 0.4f - 0.2f;
+                if (church) pipePan = (note % 2 == 0 ? -0.32f : 0.32f) * (1.0f - static_cast<float>(note - 24) / 110.0f); // C side and C sharp side
                 float panL = 0.5f - pipePan;
                 float panR = 0.5f + pipePan;
 
@@ -279,7 +309,7 @@ namespace NeoOrganDSP
             }
 
             // Filter mechanical wooden knock
-            float filteredKnock = trackerKnockLPF.process(mechKnock) * valveNoise;
+            float filteredKnock = trackerKnockLPF.process(mechKnock) * valveNoise * (church ? 0.35f : 1.0f);
 
             outputL[s] += (pipeAccL * 0.040f) + filteredKnock;
             outputR[s] += (pipeAccR * 0.040f) + filteredKnock;

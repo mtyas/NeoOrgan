@@ -13,6 +13,8 @@ namespace NeoOrganDSP
         juce::ignoreUnused(maxBlockSize);
         currentSampleRate = (sampleRate > 0.0) ? sampleRate : 44100.0;
         crossoverLPF.setCutoff(800.0f, static_cast<float>(currentSampleRate));
+        roomToneL.setCutoff(3200.0f, static_cast<float>(currentSampleRate));
+        roomToneR.setCutoff(3200.0f, static_cast<float>(currentSampleRate));
         reset();
     }
 
@@ -21,6 +23,10 @@ namespace NeoOrganDSP
         std::fill(hornDelayBuffer.begin(), hornDelayBuffer.end(), 0.0f);
         delayWritePos = 0;
         crossoverLPF.reset();
+        roomToneL.reset();
+        roomToneR.reset();
+        swing = targetSwing;
+        room = targetRoom;
         hornAngle = 0.0f;
         drumAngle = 0.0f;
         currentHornSpeed = targetHornSpeed;
@@ -68,6 +74,20 @@ namespace NeoOrganDSP
         stereoWidth = std::clamp(width, 0.0f, 1.0f);
     }
 
+    void RotarySpeaker::setMicDistance(float metres)
+    {
+        const float d = std::clamp(metres, 0.1f, 3.0f);
+        // Close up, the horn's mouth sweeps past the microphone; from afar it hardly gets nearer or further
+        targetSwing = std::clamp(std::pow(0.5f / d, 0.55f), 0.0f, 1.45f);
+        targetRoom = std::clamp((d - 0.5f) / 2.5f, 0.0f, 1.0f) * 0.55f;
+    }
+
+    void RotarySpeaker::setRampTimes(float hornSeconds, float drumSeconds)
+    {
+        hornRampSeconds = std::clamp(hornSeconds, 0.01f, 30.0f);
+        drumRampSeconds = std::clamp(drumSeconds, 0.01f, 30.0f);
+    }
+
     void RotarySpeaker::setMix(float newMix)
     {
         mix = std::clamp(newMix, 0.0f, 1.0f);
@@ -96,10 +116,14 @@ namespace NeoOrganDSP
         const float driveGain = 1.0f + drive * 3.5f;
 
         // Inertia per sample
-        const float hornCoeff = (targetHornSpeed > currentHornSpeed) ? (hornAccelRate * 44100.0f * invSampleRate)
-                                                                     : (hornDecelRate * 44100.0f * invSampleRate);
-        const float drumCoeff = (targetDrumSpeed > currentDrumSpeed) ? (drumAccelRate * 44100.0f * invSampleRate)
-                                                                     : (drumDecelRate * 44100.0f * invSampleRate);
+        // Ramp times are to 95% of the way (three time constants). Coasting down takes a third longer.
+        const auto coefficient = [invSampleRate](float seconds, bool slowingDown)
+        {
+            return 1.0f - std::exp(-3.0f * invSampleRate / (seconds * (slowingDown ? 1.33f : 1.0f)));
+        };
+        const float hornCoeff = coefficient(hornRampSeconds, targetHornSpeed < currentHornSpeed);
+        const float drumCoeff = coefficient(drumRampSeconds, targetDrumSpeed < currentDrumSpeed);
+        const float micCoeff = 1.0f - std::exp(-invSampleRate / 0.03f);
 
         for (int i = 0; i < numSamples; ++i)
         {
@@ -149,14 +173,29 @@ namespace NeoOrganDSP
             float hornAmL = 0.5f * (1.0f + std::cos(angleHornL));
             float hornAmR = 0.5f * (1.0f + std::cos(angleHornR));
             // Horn directional high-end presence
-            float hornOutL = hornDelayedL * (0.35f + 0.65f * hornAmL);
-            float hornOutR = hornDelayedR * (0.35f + 0.65f * hornAmR);
+            swing += (targetSwing - swing) * micCoeff;
+            room += (targetRoom - room) * micCoeff;
+            // The level swings around the same average at any distance
+            float hornOutL = hornDelayedL * std::max(0.0f, 0.675f + swing * (0.65f * hornAmL - 0.325f));
+            float hornOutR = hornDelayedR * std::max(0.0f, 0.675f + swing * (0.65f * hornAmR - 0.325f));
+            if (room > 0.0005f)
+            {
+                // Walls answer with what the horn threw at them while it pointed the other way
+                const float t = static_cast<float>(currentSampleRate) * 0.001f;
+                const float back = std::sin(hornAngle + PI), side = std::cos(hornAngle);
+                const float wallL = readDelayInterpolated(t * 6.1f + hornDopplerDepthSamples * back) * (1.0f - 0.8f * hornAmL)
+                                  + readDelayInterpolated(t * 13.7f - hornDopplerDepthSamples * side) * 0.7f;
+                const float wallR = readDelayInterpolated(t * 7.9f - hornDopplerDepthSamples * back) * (1.0f - 0.8f * hornAmR)
+                                  + readDelayInterpolated(t * 11.3f + hornDopplerDepthSamples * side) * 0.7f;
+                hornOutL = hornOutL * (1.0f - 0.35f * room) + room * roomToneL.process(wallL);
+                hornOutR = hornOutR * (1.0f - 0.35f * room) + room * roomToneR.process(wallR);
+            }
 
             // Drum Amplitude Modulation & bass dispersion
             float angleDrumL = drumAngle + micAngleOffset;
             float angleDrumR = drumAngle - micAngleOffset;
-            float drumAmL = 0.65f + 0.35f * std::cos(angleDrumL);
-            float drumAmR = 0.65f + 0.35f * std::cos(angleDrumR);
+            float drumAmL = 0.65f + std::min(1.0f, swing) * 0.35f * std::cos(angleDrumL);
+            float drumAmR = 0.65f + std::min(1.0f, swing) * 0.35f * std::cos(angleDrumR);
             float drumOutL = drumIn * drumAmL;
             float drumOutR = drumIn * drumAmR;
 

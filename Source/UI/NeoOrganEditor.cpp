@@ -7,6 +7,7 @@ NeoOrganEditor::NeoOrganEditor(NeoOrganAudioProcessor& processorToUse)
       header(processorToUse),
       harmonicCanvas(processorToUse),
       harmonicLfoMatrix(processorToUse),
+      console(processorToUse),
       modelControls(processorToUse),
       fxSection(processorToUse),
       keyboard(processorToUse)
@@ -18,12 +19,15 @@ NeoOrganEditor::NeoOrganEditor(NeoOrganAudioProcessor& processorToUse)
     addAndMakeVisible(lfoPageButton);
     addAndMakeVisible(harmonicCanvas);
     addChildComponent(harmonicLfoMatrix);
+    addAndMakeVisible(consolePageButton);
+    addChildComponent(console);
     addAndMakeVisible(modelControls);
     addAndMakeVisible(fxSection);
     addAndMakeVisible(keyboard);
 
     drawPageButton.onClick = [this]() { setActiveUpperPage(0); };
     lfoPageButton.onClick  = [this]() { setActiveUpperPage(1); };
+    consolePageButton.onClick = [this]() { setActiveUpperPage(2); };
     setActiveUpperPage(0);
 
     processor.getAPVTS().addParameterListener(NeoOrganParams::model, this);
@@ -57,26 +61,19 @@ void NeoOrganEditor::parameterChanged(const juce::String& parameterID, float new
 void NeoOrganEditor::setActiveUpperPage(int pageIndex)
 {
     activeUpperPage = pageIndex;
-    if (activeUpperPage == 0)
-    {
-        harmonicCanvas.setVisible(true);
-        harmonicLfoMatrix.setVisible(false);
+    harmonicCanvas.setVisible(pageIndex == 0);
+    harmonicLfoMatrix.setVisible(pageIndex == 1);
+    console.setVisible(pageIndex == 2);
 
-        drawPageButton.setColour(juce::TextButton::buttonColourId, NeoOrganLookAndFeel::getAccentGold().withAlpha(0.22f));
-        drawPageButton.setColour(juce::TextButton::textColourOffId, NeoOrganLookAndFeel::getAccentGold());
-        lfoPageButton.setColour(juce::TextButton::buttonColourId, juce::Colour(0xff1a1e27));
-        lfoPageButton.setColour(juce::TextButton::textColourOffId, juce::Colour(0xff94a3b8));
-    }
-    else
+    const auto highlight = [pageIndex](juce::TextButton& button, int page, juce::Colour accent)
     {
-        harmonicCanvas.setVisible(false);
-        harmonicLfoMatrix.setVisible(true);
-
-        lfoPageButton.setColour(juce::TextButton::buttonColourId, NeoOrganLookAndFeel::getAccentCyan().withAlpha(0.22f));
-        lfoPageButton.setColour(juce::TextButton::textColourOffId, NeoOrganLookAndFeel::getAccentCyan());
-        drawPageButton.setColour(juce::TextButton::buttonColourId, juce::Colour(0xff1a1e27));
-        drawPageButton.setColour(juce::TextButton::textColourOffId, juce::Colour(0xff94a3b8));
-    }
+        const bool active = page == pageIndex;
+        button.setColour(juce::TextButton::buttonColourId, active ? accent.withAlpha(0.22f) : juce::Colour(0xff1a1e27));
+        button.setColour(juce::TextButton::textColourOffId, active ? accent : juce::Colour(0xff94a3b8));
+    };
+    highlight(drawPageButton, 0, NeoOrganLookAndFeel::getAccentGold());
+    highlight(lfoPageButton, 1, NeoOrganLookAndFeel::getAccentCyan());
+    highlight(consolePageButton, 2, NeoOrganLookAndFeel::getAccentGold());
 }
 
 void NeoOrganEditor::paint(juce::Graphics& g)
@@ -116,12 +113,14 @@ void NeoOrganEditor::resized()
 
     // 5. Upper Console Page Switcher Bar (28px)
     auto pageBar = area.removeFromTop(28).reduced(0, 1);
-    auto pageButtons = pageBar.removeFromLeft(410);
+    auto pageButtons = pageBar.removeFromLeft(610);
     drawPageButton.setBounds(pageButtons.removeFromLeft(200).reduced(2, 0));
     lfoPageButton.setBounds(pageButtons.removeFromLeft(200).reduced(2, 0));
+    consolePageButton.setBounds(pageButtons.removeFromLeft(200).reduced(2, 0));
 
     // 6. Upper Console Centerpiece: Harmonic Drawing Canvas or 16-LFO Matrix
     auto centerContent = area.reduced(0, 2);
     harmonicCanvas.setBounds(centerContent);
     harmonicLfoMatrix.setBounds(centerContent);
+    console.setBounds(centerContent);
 }

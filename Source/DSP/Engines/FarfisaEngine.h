@@ -50,7 +50,6 @@ namespace NeoOrganDSP
 
         std::array<FarfisaVoice, 128> voices;
         int activeNoteCount = 0;
-        std::array<float, 128> noteFreqs {};
 
         // Repeat percussion LFO
         float repeatPhase = 0.0f;
