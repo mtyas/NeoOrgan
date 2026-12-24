@@ -23,7 +23,7 @@ jobs:
             os: windows-2022
             package_name: Windows-x64.zip
           - name: macOS
-            os: macos-14
+            os: macos-15
             package_name: macOS-Universal.zip
           - name: Linux
             os: ubuntu-22.04
@@ -73,8 +73,9 @@ jobs:
           cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 
       - name: Build Plugins
+        shell: bash
         run: |
-          cmake --build build --config Release -j 4
+          .github/scripts/run.sh cmake --build build --config Release -j 4
 
       - name: Package Artifacts (Windows)
         if: runner.os == 'Windows'
