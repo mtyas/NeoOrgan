@@ -88,7 +88,7 @@ jobs:
           Copy-Item "README.md" -Destination dist/package/
           Copy-Item "docs/MANUAL.md" -Destination dist/package/
           $tagName = "${{ github.ref_name }}"
-          if ([string]::IsNullOrEmpty($tagName) -or $tagName -notmatch '^v') { $tagName = "v1.0.0" }
+          if ([string]::IsNullOrEmpty($tagName) -or $tagName -notmatch '^v') { $tagName = "v1.1.0" }
           $zipName = "NeoOrgan-$tagName-Windows-x64.zip"
           Compress-Archive -Path dist/package/* -DestinationPath $zipName -Force
           Write-Host "Created archive: $zipName"
@@ -120,7 +120,7 @@ jobs:
           cp README.md dist/package/
           cp docs/MANUAL.md dist/package/
           TAG_NAME="${{ github.ref_name }}"
-          if [[ -z "$TAG_NAME" || "$TAG_NAME" != v* ]]; then TAG_NAME="v1.0.0"; fi
+          if [[ -z "$TAG_NAME" || "$TAG_NAME" != v* ]]; then TAG_NAME="v1.1.0"; fi
           ZIP_NAME="NeoOrgan-${TAG_NAME}-macOS-Universal.zip"
           cd dist/package && zip -r "../../${ZIP_NAME}" * && cd ../..
           echo "Created archive: ${ZIP_NAME}"
@@ -135,7 +135,7 @@ jobs:
           cp README.md dist/package/
           cp docs/MANUAL.md dist/package/
           TAG_NAME="${{ github.ref_name }}"
-          if [[ -z "$TAG_NAME" || "$TAG_NAME" != v* ]]; then TAG_NAME="v1.0.0"; fi
+          if [[ -z "$TAG_NAME" || "$TAG_NAME" != v* ]]; then TAG_NAME="v1.1.0"; fi
           TAR_NAME="NeoOrgan-${TAG_NAME}-Linux-x64.tar.gz"
           tar -czvf "${TAR_NAME}" -C dist/package .
           echo "Created archive: ${TAR_NAME}"
@@ -184,7 +184,15 @@ jobs:
             - **macOS (Universal - Apple Silicon & Intel)**: `CLAP`, `VST3`, `AU`, `Standalone` (`NeoOrgan-${{ github.ref_name }}-macOS-Universal.zip`)
             - **Linux (x64)**: `CLAP`, `VST3`, `Standalone` (`NeoOrgan-${{ github.ref_name }}-Linux-x64.tar.gz`)
 
-            ### Features in v1.0.0
+            ### New in this version
+            - **A redesigned window** that scales, with pictures you can drag, typed values and calmer colours.
+            - **Three manuals**, registrations and hardware drawbars.
+            - **Four amplifiers**, a choice of spring tanks and a truer rotary cabinet.
+            - **Tunings, MPE** and paper rolls for the barrel organ.
+            - Search and favourites for presets, and A/B compare.
+            - Fixed: Master Tuning and Pitch Bend Range did nothing, switching models failed, and the window could crash when it opened with a tempo-synced LFO.
+
+            ### Features
             - **5 Tonal Engines**: Hammond B3 Tonewheel, Vox Continental Combo, Farfisa Compact Combo with Booster, French Mechanical Barrel Organ (*Orgue de Barbarie*), and Neo Spectral Additive Synthesizer.
             - **16-Drawbar Console**: Interactive Bezier harmonic curve canvas with freehand drawing and instant harmonic shape presets.
             - **16-Tonewheel LFO Matrix**: Independent per-harmonic modulation with Sine/Triangle/Saw/Square/S&H shapes, tempo sync, phase spreading, and zero-clamping bipolar modulation.
