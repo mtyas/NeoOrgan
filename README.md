@@ -3,10 +3,10 @@
 **A Next-Generation Multi-Engine Organ & Additive Synthesizer**  
 *Created by [mtyas](https://github.com/mtyas)*
 
-[![Presets](https://img.shields.io/badge/Presets-20%20Curated%20Factory-purple.svg?style=for-the-badge)](docs/MANUAL.md#factory-presets)
+[![Presets](https://img.shields.io/badge/Presets-20%20Curated%20Factory-purple.svg?style=for-the-badge)](docs/MANUAL.md#8-factory-presets)
 [![Latest Release](https://img.shields.io/github/v/release/mtyas/NeoOrgan?color=brightgreen&label=Download%20Release&style=for-the-badge)](https://github.com/mtyas/NeoOrgan/releases/latest)
 [![Formats](https://img.shields.io/badge/Formats-VST3_%7C_CLAP_%7C_AU_%7C_Standalone-green.svg?style=for-the-badge)](https://github.com/free-audio/clap)
-[![License](https://img.shields.io/badge/License-GPL_3.0-lightgrey.svg?style=for-the-badge)](LICENSE)
+[![License](https://img.shields.io/badge/License-GPL_3.0-lightgrey.svg?style=for-the-badge)](https://www.gnu.org/licenses/gpl-3.0.html)
 [![Support on Ko-fi](https://img.shields.io/badge/Ko--fi-Support%20My%20Work-ff5e5b?logo=ko-fi&logoColor=white&style=for-the-badge)](https://ko-fi.com/mtyas)
 
 ---
@@ -14,7 +14,7 @@
 > ### ⚡ Quick Action & Links
 > - [📥 **Download Pre-Built Binaries (Windows / macOS / Linux)**](https://github.com/mtyas/NeoOrgan/releases/latest)
 > - [📖 **Read Complete User Manual (`docs/MANUAL.md`)**](docs/MANUAL.md)
-> - [🎛️ **Studio Ecosystem Routing (Pairs Well With)**](#-pairs-well-with-studio-ecosystem-synergy)
+> - [🎛️ **Studio Ecosystem Routing (Pairs Well With)**](#️-pairs-well-with-studio-ecosystem-synergy)
 
 ---
 
