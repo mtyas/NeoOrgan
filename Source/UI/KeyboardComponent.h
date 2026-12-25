@@ -1,6 +1,7 @@
 #pragma once
 
 #include <juce_gui_basics/juce_gui_basics.h>
+#include <array>
 #include "../DSP/NeoOrganSynth.h"
 
 class NeoOrganAudioProcessor;
@@ -24,6 +25,7 @@ private:
     static constexpr int NUM_KEYS = 61;   // 5 octaves C2 to C7
 
     int mouseHeldNote = -1;
+    std::array<int, NUM_KEYS + 3> drawn {}; // keys down, and the split
 
     int getNoteAtPosition(juce::Point<float> pos) const;
     void timerCallback() override;

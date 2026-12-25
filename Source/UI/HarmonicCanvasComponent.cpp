@@ -41,6 +41,8 @@ HarmonicCanvasComponent::HarmonicCanvasComponent(NeoOrganAudioProcessor& process
 
     updateValuesFromAPVTS();
 
+    setTooltip("Draw the drawbars, or drag one. Click a number to type a level. Shift-drag, or the blue handle, sets how far the drawbar's LFO moves it. Double-click to reset, right-click for more.");
+
     // 40 Hz GUI animation and MIDI controller synchronization timer
     startTimerHz(40);
 }
@@ -52,6 +54,7 @@ HarmonicCanvasComponent::~HarmonicCanvasComponent()
 
 void HarmonicCanvasComponent::timerCallback()
 {
+    if (!isShowing()) return;
     bool needRepaint = false;
     for (int i = 0; i < NUM_HARMONICS; ++i)
     {
@@ -224,7 +227,7 @@ void HarmonicCanvasComponent::resized()
     auto area = getLocalBounds().toFloat();
 
     // 1. Preset shape button bar at top (26px)
-    auto topBar = area.removeFromTop(26.0f).reduced(2.0f, 1.0f);
+    auto topBar = area.reduced(8.0f, 0.0f).withTrimmedTop(6.0f).removeFromTop(22.0f);
     int numBtns = static_cast<int>(contourButtons.size());
     float btnW = topBar.getWidth() / static_cast<float>(numBtns);
 
@@ -238,12 +241,12 @@ void HarmonicCanvasComponent::resized()
         );
     }
 
-    // 2. Footer labels area at bottom (40px)
-    auto footerArea = area.removeFromBottom(40.0f);
-    juce::ignoreUnused(footerArea);
+    // 2. Footer labels below
+    area.removeFromTop(32.0f);
+    area.removeFromBottom(48.0f);
 
     // 3. Central Drawing Canvas area: split into 16 harmonic columns
-    auto canvasArea = area.reduced(6.0f, 2.0f);
+    auto canvasArea = area.reduced(8.0f, 0.0f);
     float colW = canvasArea.getWidth() / static_cast<float>(NUM_HARMONICS);
 
     for (int i = 0; i < NUM_HARMONICS; ++i)
@@ -261,13 +264,10 @@ void HarmonicCanvasComponent::paint(juce::Graphics& g)
 {
     auto bounds = getLocalBounds().toFloat();
 
-    // Dark chassis background
-    juce::Colour panelBg(0xff161920);
-    g.setColour(panelBg);
-    g.fillRoundedRectangle(bounds, 6.0f);
-
-    g.setColour(juce::Colour(0xff2d3748));
-    g.drawRoundedRectangle(bounds, 6.0f, 1.0f);
+    g.setColour(NeoOrganLookAndFeel::getPanelBackground());
+    g.fillRoundedRectangle(bounds.reduced(0.5f), 6.0f);
+    g.setColour(NeoOrganLookAndFeel::getBorderColour());
+    g.drawRoundedRectangle(bounds.reduced(0.5f), 6.0f, 1.0f);
 
     // 1. Draw Preset Toolbar
     for (int b = 0; b < static_cast<int>(contourButtons.size()); ++b)
@@ -275,15 +275,15 @@ void HarmonicCanvasComponent::paint(juce::Graphics& g)
         const auto& btn = contourButtons[b];
         bool isHov = (b == hoveredButtonIndex);
 
-        juce::Colour btnCol = isHov ? juce::Colour(0xff2d3748) : juce::Colour(0xff1e232d);
+        juce::Colour btnCol = isHov ? NeoOrganLookAndFeel::getCardBackground().brighter(0.1f) : NeoOrganLookAndFeel::getCardBackground();
         g.setColour(btnCol);
         g.fillRoundedRectangle(btn.bounds, 3.0f);
 
-        g.setColour(isHov ? NeoOrganLookAndFeel::getAccentGold() : juce::Colour(0xff3f4a5c));
+        g.setColour(isHov ? NeoOrganLookAndFeel::getAccentGold().withAlpha(0.7f) : NeoOrganLookAndFeel::getBorderColour());
         g.drawRoundedRectangle(btn.bounds, 3.0f, 1.0f);
 
-        g.setColour(isHov ? NeoOrganLookAndFeel::getAccentGold() : juce::Colour(0xffcbd5e1));
-        g.setFont(juce::FontOptions(10.0f).withStyle("Bold"));
+        g.setColour(isHov ? NeoOrganLookAndFeel::getTextPrimary() : NeoOrganLookAndFeel::getTextSecondary());
+        g.setFont(juce::FontOptions(12.0f));
         g.drawText(btn.label, btn.bounds, juce::Justification::centred, false);
     }
 
@@ -298,7 +298,7 @@ void HarmonicCanvasComponent::paint(juce::Graphics& g)
         harmonics[0].columnBounds.getHeight()
     );
 
-    g.setColour(juce::Colour(0xff181c24));
+    g.setColour(NeoOrganLookAndFeel::getWell());
     g.fillRect(canvasRect);
 
     // Grid Guidelines (Levels 8, 6, 4, 2, 0)
@@ -307,10 +307,10 @@ void HarmonicCanvasComponent::paint(juce::Graphics& g)
         float normY = 1.0f - static_cast<float>(step) / 8.0f;
         float y = canvasRect.getY() + normY * (canvasRect.getHeight() - 16.0f) + 8.0f;
 
-        g.setColour(juce::Colour(0xff242b38));
+        g.setColour(juce::Colour(0xff212326));
         g.drawHorizontalLine(static_cast<int>(y), canvasRect.getX(), canvasRect.getRight());
 
-        g.setColour(juce::Colour(0xff526077));
+        g.setColour(NeoOrganLookAndFeel::getTextMuted());
         g.setFont(juce::FontOptions(9.5f));
         g.drawText(juce::String(step), static_cast<int>(canvasRect.getX() + 4), static_cast<int>(y - 8), 18, 16, juce::Justification::centredLeft, false);
     }
@@ -341,12 +341,12 @@ void HarmonicCanvasComponent::paint(juce::Graphics& g)
 
         if (isHov)
         {
-            g.setColour(juce::Colour(0xff1e293b).withAlpha(0.4f));
+            g.setColour(juce::Colours::white.withAlpha(0.04f));
             g.fillRect(h.columnBounds);
         }
 
         // Slot track line
-        g.setColour(juce::Colour(0xff202734));
+        g.setColour(juce::Colour(0xff1c1e21));
         g.drawLine(h.columnBounds.getCentreX(), colTopY, h.columnBounds.getCentreX(), colBottomY, 1.5f);
 
         // Filled level bar up to current drawn node height
@@ -355,8 +355,8 @@ void HarmonicCanvasComponent::paint(juce::Graphics& g)
             float fillH = colBottomY - h.nodePos.y;
             juce::Rectangle<float> barRect(barX, h.nodePos.y, barW, fillH);
 
-            juce::Colour botColor = juce::Colour(0xff0284c7).withAlpha(0.25f);
-            juce::Colour topColor = NeoOrganLookAndFeel::getAccentGold().withAlpha(0.45f);
+            juce::Colour botColor = NeoOrganLookAndFeel::getAccentGold().withAlpha(0.12f);
+            juce::Colour topColor = NeoOrganLookAndFeel::getAccentGold().withAlpha(0.42f);
 
             juce::ColourGradient barGrad(topColor, barX, h.nodePos.y, botColor, barX, colBottomY, false);
             g.setGradientFill(barGrad);
@@ -384,16 +384,13 @@ void HarmonicCanvasComponent::paint(juce::Graphics& g)
     fillPath.lineTo(harmonics[0].nodePos.x, colBottomY);
     fillPath.closeSubPath();
 
-    juce::ColourGradient areaGrad(NeoOrganLookAndFeel::getAccentGold().withAlpha(0.20f), 0.0f, colTopY,
-                                 juce::Colour(0xff0369a1).withAlpha(0.04f), 0.0f, colBottomY, false);
+    juce::ColourGradient areaGrad(NeoOrganLookAndFeel::getAccentGold().withAlpha(0.10f), 0.0f, colTopY,
+                                 NeoOrganLookAndFeel::getAccentGold().withAlpha(0.02f), 0.0f, colBottomY, false);
     g.setGradientFill(areaGrad);
     g.fillPath(fillPath);
 
     g.setColour(NeoOrganLookAndFeel::getAccentGold());
-    g.strokePath(curvePath, juce::PathStrokeType(2.5f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
-
-    g.setColour(NeoOrganLookAndFeel::getAccentCyan().withAlpha(0.6f));
-    g.strokePath(curvePath, juce::PathStrokeType(1.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+    g.strokePath(curvePath, juce::PathStrokeType(1.6f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
 
     // Draw LFO Visual Cues, Depth Range Brackets, and Live Oscillating Markers
     for (int i = 0; i < NUM_HARMONICS; ++i)
@@ -426,8 +423,7 @@ void HarmonicCanvasComponent::paint(juce::Graphics& g)
             h.depthHandleBounds = juce::Rectangle<float>(nodeX - 9.0f, topBracketY - 4.0f, 18.0f, 8.0f);
             g.setColour(NeoOrganLookAndFeel::getAccentCyan());
             g.fillRoundedRectangle(h.depthHandleBounds, 2.0f);
-            g.setColour(juce::Colours::white);
-            g.drawRoundedRectangle(h.depthHandleBounds, 2.0f, 0.8f);
+            
 
             // Live Oscillating LFO Modulation Orb: exact match with DSP drawbar modulation
             // Stays at 0.0 as long as mod <= 0 when drawbar is at 0; stays at 8.0 as long as mod >= 0 when drawbar is at 8
@@ -453,13 +449,13 @@ void HarmonicCanvasComponent::paint(juce::Graphics& g)
         else
         {
             // Subtle ghost handle when hovering so user can drag to add LFO depth
-            h.depthHandleBounds = juce::Rectangle<float>(nodeX - 8.0f, nodeY - 14.0f, 16.0f, 8.0f);
+            h.depthHandleBounds = juce::Rectangle<float>(nodeX - 15.0f, nodeY - 21.0f, 30.0f, 12.0f);
             if (i == hoveredIndex)
             {
                 g.setColour(NeoOrganLookAndFeel::getAccentCyan().withAlpha(0.4f));
                 g.drawRoundedRectangle(h.depthHandleBounds, 2.0f, 1.0f);
                 g.setColour(NeoOrganLookAndFeel::getAccentCyan().withAlpha(0.7f));
-                g.setFont(juce::FontOptions(7.5f));
+                g.setFont(juce::FontOptions(9.0f));
                 g.drawText("+LFO", h.depthHandleBounds, juce::Justification::centred, false);
             }
         }
@@ -477,12 +473,12 @@ void HarmonicCanvasComponent::paint(juce::Graphics& g)
         g.fillEllipse(h.nodePos.x - radius - 2.5f, h.nodePos.y - radius - 2.5f, (radius + 2.5f) * 2.0f, (radius + 2.5f) * 2.0f);
 
         // Node disc
-        juce::ColourGradient nodeGrad(juce::Colour(0xffffffff), h.nodePos.x - 1.0f, h.nodePos.y - 1.0f,
+        juce::ColourGradient nodeGrad(NeoOrganLookAndFeel::getTextPrimary(), h.nodePos.x - 1.0f, h.nodePos.y - 1.0f,
                                       NeoOrganLookAndFeel::getAccentGold(), h.nodePos.x + radius, h.nodePos.y + radius, true);
         g.setGradientFill(nodeGrad);
         g.fillEllipse(h.nodePos.x - radius, h.nodePos.y - radius, radius * 2.0f, radius * 2.0f);
 
-        g.setColour(juce::Colour(0xff0f172a));
+        g.setColour(NeoOrganLookAndFeel::getDarkBackground());
         g.drawEllipse(h.nodePos.x - radius, h.nodePos.y - radius, radius * 2.0f, radius * 2.0f, 1.2f);
 
         if (processor.getMidiLearn().isLearningParam(h.paramId))
@@ -492,43 +488,29 @@ void HarmonicCanvasComponent::paint(juce::Graphics& g)
         }
     }
 
-    // Footer Labels (Footage, Ratio, and Numerical Level / LFO depth)
-    float footerY = canvasRect.getBottom() + 2.0f;
-
+    // Below each column: footage, how many times the note's frequency it sounds, and the level (blue: LFO depth)
+    const int footerY = juce::roundToInt(canvasRect.getBottom()) + 4;
+    footerTop = canvasRect.getBottom();
     for (int i = 0; i < NUM_HARMONICS; ++i)
     {
-        const auto& h = harmonics[i];
-        bool isHov = (i == hoveredIndex);
-        auto colB = h.columnBounds;
-
-        // Footage
-        g.setFont(juce::FontOptions(11.0f).withStyle("Bold"));
-        g.setColour(isHov ? NeoOrganLookAndFeel::getAccentGold() : NeoOrganLookAndFeel::getTextPrimary());
-        g.drawText(h.footage, static_cast<int>(colB.getX()), static_cast<int>(footerY),
-                   static_cast<int>(colB.getWidth()), 12, juce::Justification::centred, false);
-
-        // Ratio multiplier
-        g.setFont(juce::FontOptions(9.0f));
-        g.setColour(NeoOrganLookAndFeel::getTextSecondary());
-        g.drawText(h.ratioText, static_cast<int>(colB.getX()), static_cast<int>(footerY + 12),
-                   static_cast<int>(colB.getWidth()), 10, juce::Justification::centred, false);
-
-        // Level readout or LFO badge
-        if (h.lfoDepth > 0.005f)
+        const auto& h = harmonics[static_cast<size_t>(i)];
+        const auto cell = h.columnBounds.toNearestInt().withY(footerY);
+        g.setFont(juce::FontOptions(12.0f).withStyle("Bold"));
+        g.setColour(i == hoveredIndex ? NeoOrganLookAndFeel::getAccentGold() : NeoOrganLookAndFeel::getTextPrimary());
+        g.drawText(h.footage, cell.withHeight(14), juce::Justification::centred, false);
+        g.setFont(juce::FontOptions(10.0f));
+        g.setColour(NeoOrganLookAndFeel::getTextMuted());
+        g.drawText(h.ratioText, cell.withHeight(12).translated(0, 14), juce::Justification::centred, false);
+        const auto last = cell.withHeight(14).translated(0, 26);
+        const bool moving = h.lfoDepth > 0.005f;
+        g.setFont(juce::FontOptions(11.5f).withStyle("Bold"));
+        g.setColour(h.value > 0.05f ? NeoOrganLookAndFeel::getAccentGold() : NeoOrganLookAndFeel::getTextMuted());
+        g.drawText(juce::String(h.value, 1), moving ? last.withWidth(last.getWidth() / 2 - 3) : last, moving ? juce::Justification::centredRight : juce::Justification::centred, false);
+        if (moving)
         {
-            g.setFont(juce::FontOptions(9.5f).withStyle("Bold"));
             g.setColour(NeoOrganLookAndFeel::getAccentCyan());
-            juce::String lfoText = juce::String(static_cast<int>(std::round(h.lfoDepth * 100.0f))) + "% LFO";
-            g.drawText(lfoText, static_cast<int>(colB.getX()), static_cast<int>(footerY + 22),
-                       static_cast<int>(colB.getWidth()), 11, juce::Justification::centred, false);
-        }
-        else
-        {
-            g.setFont(juce::FontOptions(10.0f).withStyle("Bold"));
-            g.setColour(h.value > 0.05f ? NeoOrganLookAndFeel::getAccentGold() : NeoOrganLookAndFeel::getTextMuted());
-            juce::String valStr = juce::String(h.value, 1);
-            g.drawText(valStr, static_cast<int>(colB.getX()), static_cast<int>(footerY + 22),
-                       static_cast<int>(colB.getWidth()), 11, juce::Justification::centred, false);
+            g.setFont(juce::FontOptions(10.5f));
+            g.drawText(juce::String(juce::roundToInt(h.lfoDepth * 100.0f)) + "%", last.withTrimmedLeft(last.getWidth() / 2 + 3), juce::Justification::centredLeft, false);
         }
     }
 
@@ -536,7 +518,7 @@ void HarmonicCanvasComponent::paint(juce::Graphics& g)
     if (isDraggingDepth && depthTooltipText.isNotEmpty())
     {
         auto tipRect = juce::Rectangle<float>(depthTooltipPos.x - 65.0f, depthTooltipPos.y - 32.0f, 130.0f, 22.0f);
-        g.setColour(juce::Colour(0xff090d16).withAlpha(0.92f));
+        g.setColour(NeoOrganLookAndFeel::getDarkBackground().withAlpha(0.95f));
         g.fillRoundedRectangle(tipRect, 4.0f);
         g.setColour(NeoOrganLookAndFeel::getAccentCyan());
         g.drawRoundedRectangle(tipRect, 4.0f, 1.2f);
@@ -545,6 +527,50 @@ void HarmonicCanvasComponent::paint(juce::Graphics& g)
         g.setFont(juce::FontOptions(11.0f).withStyle("Bold"));
         g.drawText(depthTooltipText, tipRect, juce::Justification::centred, false);
     }
+}
+
+int HarmonicCanvasComponent::columnAt(juce::Point<float> pos) const
+{
+    for (int i = 0; i < NUM_HARMONICS; ++i)
+        if (const auto& c = harmonics[static_cast<size_t>(i)].columnBounds; pos.x >= c.getX() && pos.x < c.getRight() && pos.y >= c.getY()) return i;
+    return -1;
+}
+
+void HarmonicCanvasComponent::startTyping(int i)
+{
+    typing = std::make_unique<juce::TextEditor>();
+    typingIndex = i;
+    typing->setFont(juce::FontOptions(12.0f));
+    typing->setJustification(juce::Justification::centred);
+    typing->setBounds(harmonics[static_cast<size_t>(i)].columnBounds.toNearestInt().withY(juce::roundToInt(footerTop) + 27).withHeight(19).withSizeKeepingCentre(52, 19));
+    typing->setText(juce::String(harmonics[static_cast<size_t>(i)].value, 1), false);
+    typing->onReturnKey = [this] { finishTyping(true); };
+    typing->onFocusLost = [this] { finishTyping(true); };
+    typing->onEscapeKey = [this] { finishTyping(false); };
+    addAndMakeVisible(*typing);
+    typing->grabKeyboardFocus();
+    typing->selectAll();
+}
+
+void HarmonicCanvasComponent::finishTyping(bool keep)
+{
+    if (typing == nullptr) return;
+    const auto text = typing->getText().trim();
+    std::shared_ptr<juce::TextEditor> old(std::move(typing)); // it is still calling us
+    old->setVisible(false);
+    juce::MessageManager::callAsync([old] {});
+    if (keep && text.containsAnyOf("0123456789"))
+        setHarmonicValue(typingIndex, text.replaceCharacter(',', '.').getFloatValue());
+    repaint();
+}
+
+void HarmonicCanvasComponent::mouseDoubleClick(const juce::MouseEvent& e)
+{
+    const int i = columnAt(e.position);
+    if (i < 0 || e.position.y > footerTop || e.mods.isPopupMenu()) return;
+    const auto& h = harmonics[static_cast<size_t>(i)];
+    for (const auto& id : { h.paramId, h.depthParamId })
+        if (auto* p = apvts.getParameter(id)) p->setValueNotifyingHost(p->getDefaultValue());
 }
 
 void HarmonicCanvasComponent::handleDrawAtPoint(juce::Point<float> pos, juce::Point<float> prevPos)
@@ -587,6 +613,9 @@ void HarmonicCanvasComponent::handleDrawAtPoint(juce::Point<float> pos, juce::Po
 
 void HarmonicCanvasComponent::mouseDown(const juce::MouseEvent& e)
 {
+    finishTyping(true);
+    typingAt = -1;
+    pressedTool = false;
     // Check preset buttons
     for (int b = 0; b < static_cast<int>(contourButtons.size()); ++b)
     {
@@ -594,16 +623,17 @@ void HarmonicCanvasComponent::mouseDown(const juce::MouseEvent& e)
         {
             if (contourButtons[b].action)
                 contourButtons[b].action();
+            pressedTool = true;
             return;
         }
     }
 
     // Right-click context menu on harmonic columns
-    if (e.mods.isRightButtonDown())
+    if (e.mods.isPopupMenu())
     {
         for (int i = 0; i < NUM_HARMONICS; ++i)
         {
-            if (harmonics[i].columnBounds.contains(e.position.x, harmonics[i].columnBounds.getY()))
+            if (harmonics[i].columnBounds.contains(e.position.x, harmonics[i].columnBounds.getY()) && e.position.y >= harmonics[i].columnBounds.getY())
             {
                 showContextMenu(i);
                 return;
@@ -617,7 +647,7 @@ void HarmonicCanvasComponent::mouseDown(const juce::MouseEvent& e)
     {
         for (int i = 0; i < NUM_HARMONICS; ++i)
         {
-            if (harmonics[i].columnBounds.contains(e.position.x, harmonics[i].columnBounds.getY()))
+            if (harmonics[i].columnBounds.contains(e.position.x, harmonics[i].columnBounds.getY()) && e.position.y >= harmonics[i].columnBounds.getY())
             {
                 bool hitHandle = harmonics[i].depthHandleBounds.expanded(4.0f, 4.0f).contains(e.position);
                 bool shiftOnColumn = e.mods.isShiftDown();
@@ -647,6 +677,12 @@ void HarmonicCanvasComponent::mouseDown(const juce::MouseEvent& e)
         }
     }
 
+    if (e.position.y > footerTop)
+    {
+        typingAt = columnAt(e.position);
+        return;
+    }
+
     // Otherwise: normal harmonic contour drawing
     lastMousePos = e.position;
     activeDragColumn = -1;
@@ -672,13 +708,15 @@ void HarmonicCanvasComponent::mouseDrag(const juce::MouseEvent& e)
         return;
     }
 
+    if (typingAt >= 0 || pressedTool || e.mods.isPopupMenu() || processor.getMidiLearn().isLearning()) return;
     handleDrawAtPoint(e.position, lastMousePos);
     lastMousePos = e.position;
 }
 
 void HarmonicCanvasComponent::mouseUp(const juce::MouseEvent& e)
 {
-    juce::ignoreUnused(e);
+    if (typingAt >= 0 && e.getDistanceFromDragStart() < 4) startTyping(typingAt);
+    typingAt = -1;
     isDraggingDepth = false;
     depthDragHarmonic = -1;
     depthTooltipText = "";
@@ -690,7 +728,7 @@ void HarmonicCanvasComponent::mouseWheelMove(const juce::MouseEvent& e, const ju
 {
     for (int i = 0; i < NUM_HARMONICS; ++i)
     {
-        if (harmonics[i].columnBounds.contains(e.position.x, harmonics[i].columnBounds.getY()))
+        if (harmonics[i].columnBounds.contains(e.position.x, harmonics[i].columnBounds.getY()) && e.position.y >= harmonics[i].columnBounds.getY())
         {
             if (e.mods.isShiftDown())
             {
@@ -720,7 +758,7 @@ void HarmonicCanvasComponent::mouseMove(const juce::MouseEvent& e)
     hoveredIndex = -1;
     for (int i = 0; i < NUM_HARMONICS; ++i)
     {
-        if (harmonics[i].columnBounds.contains(e.position.x, harmonics[i].columnBounds.getY()))
+        if (harmonics[i].columnBounds.contains(e.position.x, harmonics[i].columnBounds.getY()) && e.position.y >= harmonics[i].columnBounds.getY())
         {
             hoveredIndex = i;
             break;
@@ -769,6 +807,7 @@ void HarmonicCanvasComponent::showContextMenu(int harmonicIndex)
     juce::PopupMenu menu;
 
     menu.addSectionHeader(h.footage + " (" + h.ratioText + ")");
+    menu.addItem(5, "Type a Level...");
     menu.addItem(1, "Set to 8.0 (Maximum)", true, h.value >= 7.95f);
     menu.addItem(2, "Set to 4.0 (Half)", true, std::abs(h.value - 4.0f) < 0.1f);
     menu.addItem(3, "Set to 0.0 (Silent)", true, h.value <= 0.05f);
@@ -811,13 +850,14 @@ void HarmonicCanvasComponent::showContextMenu(int harmonicIndex)
     }
 
     menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(this),
-        [this, harmonicIndex, hasMapping](int result)
+        [this, harmonicIndex](int result)
         {
             if (harmonicIndex < 0 || harmonicIndex >= NUM_HARMONICS) return;
             auto& slot = harmonics[harmonicIndex];
 
             switch (result)
             {
+                case 5: startTyping(harmonicIndex); break;
                 case 1: setHarmonicValue(harmonicIndex, 8.0f); break;
                 case 2: setHarmonicValue(harmonicIndex, 4.0f); break;
                 case 3: setHarmonicValue(harmonicIndex, 0.0f); break;

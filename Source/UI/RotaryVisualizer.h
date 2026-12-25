@@ -5,6 +5,7 @@
 class NeoOrganAudioProcessor;
 
 class RotaryVisualizer : public juce::Component,
+                         public juce::SettableTooltipClient,
                          private juce::Timer
 {
 public:
@@ -26,6 +27,7 @@ private:
 
     bool isHovered = false;
     bool isDragging = false;
+    float drawn = -1.0f;
     juce::Point<float> dragStartPos;
     int dragStartMode = 1;
     float dragStartRate = 1.0f;

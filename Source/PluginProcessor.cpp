@@ -50,7 +50,7 @@ int NeoOrganAudioProcessor::getNumPrograms()
 
 int NeoOrganAudioProcessor::getCurrentProgram()
 {
-    return presetManager.getCurrentPresetIndex();
+    return std::max(0, presetManager.getCurrentPresetIndex());
 }
 
 void NeoOrganAudioProcessor::setCurrentProgram(int index)
@@ -148,6 +148,11 @@ void NeoOrganAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce
     }
     synth.renderKeyboard(numSamples);
     synth.finishBlock(buffer);
+    for (int ch = 0; ch < juce::jmin(2, buffer.getNumChannels()); ++ch)
+    {
+        auto& peak = outputPeaks[static_cast<size_t>(ch)];
+        peak = juce::jmax(peak.load(), buffer.getMagnitude(ch, 0, numSamples));
+    }
 }
 
 void NeoOrganAudioProcessor::timerCallback()
@@ -185,6 +190,9 @@ juce::AudioProcessorEditor* NeoOrganAudioProcessor::createEditor()
 void NeoOrganAudioProcessor::getStateInformation(juce::MemoryBlock& destData)
 {
     juce::XmlElement xml("NeoOrganPluginState");
+    xml.setAttribute("editorWidth", editorWidth.load());
+    xml.setAttribute("preset", presetManager.getCurrentPresetName());
+    xml.setAttribute("presetEdited", presetManager.isEdited());
 
     // 1. APVTS state
     auto state = apvts.copyState();
@@ -226,6 +234,8 @@ void NeoOrganAudioProcessor::setStateInformation(const void* data, int sizeInByt
                 undoHistory.reset(vt);
             }
         }
+        editorWidth = juce::jlimit(600, 4000, xml->getIntAttribute("editorWidth", editorWidth.load()));
+        presetManager.restoreName(xml->getStringAttribute("preset"), xml->getBoolAttribute("presetEdited", true));
 
         midiLearn.loadFromXml(*xml);
 

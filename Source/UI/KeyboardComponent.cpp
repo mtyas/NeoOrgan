@@ -15,7 +15,13 @@ KeyboardComponent::~KeyboardComponent()
 
 void KeyboardComponent::timerCallback()
 {
-    repaint();
+    const auto value = [this](const juce::String& id) { return juce::roundToInt(processor.getAPVTS().getRawParameterValue(id)->load()); };
+    std::array<int, NUM_KEYS + 3> now {};
+    for (int i = 0; i < NUM_KEYS; ++i) now[static_cast<size_t>(i)] = processor.getSynth().isNoteActive(START_NOTE + i);
+    now[NUM_KEYS] = value(NeoOrganParams::manualMode);
+    now[NUM_KEYS + 1] = value(NeoOrganParams::splitPoint);
+    now[NUM_KEYS + 2] = value(NeoOrganParams::pedalSplit);
+    if (std::exchange(drawn, now) != now) repaint();
 }
 
 void KeyboardComponent::resized()
@@ -112,11 +118,18 @@ void KeyboardComponent::paint(juce::Graphics& g)
 
             bool active = processor.getSynth().isNoteActive(note) || (mouseHeldNote == note);
 
-            g.setColour(active ? NeoOrganLookAndFeel::getAccentGold().withAlpha(0.6f) : juce::Colour(0xfff8fafc));
+            g.setColour(active ? NeoOrganLookAndFeel::getAccentGold() : juce::Colour(0xffe9e7e2));
             g.fillRect(wr);
 
-            g.setColour(juce::Colour(0xffcbd5e1));
+            g.setColour(juce::Colour(0xff9a9891));
             g.drawRect(wr, 1.0f);
+
+            if (note % 12 == 0)
+            {
+                g.setColour(juce::Colour(0xff6d6b66));
+                g.setFont(juce::FontOptions(10.0f));
+                g.drawText(juce::MidiMessage::getMidiNoteName(note, true, true, 3), wr.withTrimmedTop(wr.getHeight() - 15.0f), juce::Justification::centred, false);
+            }
 
             whiteIdx++;
         }
@@ -134,15 +147,28 @@ void KeyboardComponent::paint(juce::Graphics& g)
 
             bool active = processor.getSynth().isNoteActive(note) || (mouseHeldNote == note);
 
-            g.setColour(active ? NeoOrganLookAndFeel::getAccentCyan() : juce::Colour(0xff181a1f));
+            g.setColour(active ? NeoOrganLookAndFeel::getAccentGold().darker(0.2f) : juce::Colour(0xff1b1c1e));
             g.fillRect(br);
 
-            g.setColour(juce::Colour(0xff334155));
+            g.setColour(juce::Colour(0xff0e0f11));
             g.drawRect(br, 1.0f);
         }
         else
         {
             whiteIdx++;
+        }
+    }
+
+    // A split keyboard: a coloured edge shows which manual each key plays
+    if (drawn[NUM_KEYS] == NeoOrganParams::SplitKeyboard)
+    {
+        whiteIdx = 0;
+        for (int note = START_NOTE; note < START_NOTE + NUM_KEYS; ++note)
+        {
+            if (!isWhiteKey(note)) continue;
+            g.setColour(note < drawn[NUM_KEYS + 2] ? NeoOrganLookAndFeel::getDrawbarBrown()
+                        : note < drawn[NUM_KEYS + 1] ? NeoOrganLookAndFeel::getTabStringsGreen() : NeoOrganLookAndFeel::getAccentGold());
+            g.fillRect(static_cast<float>(whiteIdx++) * whiteKeyW, 0.0f, whiteKeyW, 4.0f);
         }
     }
 }

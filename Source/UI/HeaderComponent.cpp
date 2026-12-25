@@ -6,7 +6,7 @@ HeaderComponent::HeaderComponent(NeoOrganAudioProcessor& processorToUse)
     : processor(processorToUse), abBtn(processorToUse.getABCompare())
 {
     // 1. Model Selector Buttons
-    const juce::StringArray modelNames = { "HAMMOND B3", "VOX CONT.", "FARFISA", "BARREL ORGAN", "NEO SPECTRAL" };
+    const juce::StringArray modelNames = { "Hammond B3", "Vox", "Farfisa", "Barrel", "Spectral" };
     for (int i = 0; i < modelNames.size(); ++i)
     {
         auto btn = std::make_unique<juce::TextButton>(modelNames[i]);
@@ -80,8 +80,28 @@ HeaderComponent::HeaderComponent(NeoOrganAudioProcessor& processorToUse)
         repaint();
     };
 
+    prevPresetBtn.setTooltip("Previous preset");
+    nextPresetBtn.setTooltip("Next preset");
+    presetMenuBtn.setTooltip("Save, replace or find presets");
+    midiLearnBtn.setTooltip("Click this, then a control, then move a knob or slider on your MIDI controller");
     updatePresetList();
     updateUndoRedoButtons();
+    startTimerHz(5);
+}
+
+// The preset can change without this window: a project is loaded, or the host picks a program
+void HeaderComponent::timerCallback()
+{
+    const auto& pm = processor.getPresetManager();
+    if (pm.getCurrentPresetIndex() != shownPreset) updatePresetList();
+    const bool edited = pm.isEdited();
+    if (std::exchange(shownEdited, edited) != edited)
+    {
+        presetComboBox.getProperties().set("edited", edited);
+        presetComboBox.setTooltip(edited ? "This preset has been changed since it was loaded" : "");
+        presetComboBox.resized();
+        presetComboBox.repaint();
+    }
 }
 
 HeaderComponent::~HeaderComponent()
@@ -127,6 +147,7 @@ void HeaderComponent::updatePresetList()
     }
 
     int currentIdx = pm.getCurrentPresetIndex();
+    shownPreset = currentIdx;
     if (currentIdx >= 0 && currentIdx < pm.getNumPresets())
     {
         presetComboBox.setSelectedId(currentIdx + 1, juce::dontSendNotification);
@@ -179,34 +200,21 @@ void HeaderComponent::resized()
 {
     auto area = getLocalBounds().reduced(6, 4);
 
-    // Left: Logo & Title
-    auto titleArea = area.removeFromLeft(140);
-
-    // Undo / Redo buttons next to title
-    undoBtn.setBounds(area.removeFromLeft(45).reduced(2, 4));
-    redoBtn.setBounds(area.removeFromLeft(45).reduced(2, 4));
-    abBtn.setBounds(area.removeFromLeft(42).reduced(2, 4));
-
-    // Preset Section in middle-left
-    auto presetArea = area.removeFromLeft(360).reduced(4, 2);
-    prevPresetBtn.setBounds(presetArea.removeFromLeft(28).reduced(1, 2));
-    nextPresetBtn.setBounds(presetArea.removeFromLeft(28).reduced(1, 2));
-    presetMenuBtn.setBounds(presetArea.removeFromRight(78).reduced(1, 2));
-    presetComboBox.setBounds(presetArea.reduced(2, 2));
-
-    // Right: MIDI Learn button
-    midiLearnBtn.setBounds(area.removeFromRight(92).reduced(2, 4));
-
-    // Remaining Middle: 5 Model Selector Buttons
-    int numModels = static_cast<int>(modelButtons.size());
-    if (numModels > 0)
-    {
-        int btnW = area.getWidth() / numModels;
-        for (int i = 0; i < numModels; ++i)
-        {
-            modelButtons[i]->setBounds(area.removeFromLeft(btnW).reduced(2, 4));
-        }
-    }
+    area.removeFromLeft(104); // the name
+    const auto next = [&area](juce::Component& c, int width) { c.setBounds(area.removeFromLeft(width).reduced(2, 5)); };
+    next(undoBtn, 48);
+    next(redoBtn, 48);
+    next(abBtn, 44);
+    area.removeFromLeft(8);
+    next(prevPresetBtn, 28);
+    next(presetComboBox, 236);
+    next(nextPresetBtn, 28);
+    next(presetMenuBtn, 74);
+    area.removeFromLeft(8);
+    midiLearnBtn.setBounds(area.removeFromRight(88).reduced(2, 5));
+    area.removeFromRight(8);
+    const int width = area.getWidth() / static_cast<int>(modelButtons.size());
+    for (auto& b : modelButtons) next(*b, width);
 }
 
 void HeaderComponent::paint(juce::Graphics& g)
@@ -222,11 +230,11 @@ void HeaderComponent::paint(juce::Graphics& g)
     // Logo text: NEO ORGAN by mtyas
     g.setColour(NeoOrganLookAndFeel::getAccentGold());
     g.setFont(juce::FontOptions(15.0f).withStyle("Bold"));
-    g.drawText("NEO ORGAN", 12, 4, 130, 18, juce::Justification::centredLeft, false);
+    g.drawText("NEO ORGAN", 12, 5, 110, 18, juce::Justification::centredLeft, false);
 
-    g.setColour(juce::Colour(0xff94a3b8));
-    g.setFont(juce::FontOptions(9.5f).withStyle("Italic"));
-    g.drawText("by mtyas", 13, 21, 130, 14, juce::Justification::centredLeft, false);
+    g.setColour(NeoOrganLookAndFeel::getTextMuted());
+    g.setFont(juce::FontOptions(10.5f));
+    g.drawText("by mtyas", 13, 22, 110, 13, juce::Justification::centredLeft, false);
 
     // Highlight active model button
     int currentModel = static_cast<int>(processor.getAPVTS().getRawParameterValue(NeoOrganParams::model)->load());
@@ -234,7 +242,7 @@ void HeaderComponent::paint(juce::Graphics& g)
     {
         bool isActive = (i == currentModel);
         modelButtons[i]->setColour(juce::TextButton::buttonColourId,
-            isActive ? NeoOrganLookAndFeel::getAccentGold().withAlpha(0.35f) : NeoOrganLookAndFeel::getCardBackground());
+            isActive ? NeoOrganLookAndFeel::getAccentGold().withAlpha(0.2f) : NeoOrganLookAndFeel::getCardBackground());
         modelButtons[i]->setColour(juce::TextButton::textColourOffId,
             isActive ? NeoOrganLookAndFeel::getAccentGold() : NeoOrganLookAndFeel::getTextSecondary());
     }

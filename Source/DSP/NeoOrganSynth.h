@@ -54,6 +54,7 @@ namespace NeoOrganDSP
         void setRotarySpeedMultiplier(float mult) { rotarySpeaker.setSpeedMultiplier(mult); }
 
         LfoMatrix& getLfoMatrix() { return lfoMatrix; }
+        float getNeoLfo() const noexcept { return manuals[Upper].neoSpectral.getLfoValue(); }
         const LfoMatrix& getLfoMatrix() const { return lfoMatrix; }
 
         /** The key sounds on any manual */

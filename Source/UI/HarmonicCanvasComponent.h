@@ -9,6 +9,7 @@
 class NeoOrganAudioProcessor;
 
 class HarmonicCanvasComponent : public juce::Component,
+                                public juce::SettableTooltipClient,
                                 public juce::Timer
 {
 public:
@@ -25,6 +26,7 @@ public:
     void mouseWheelMove(const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel) override;
     void mouseMove(const juce::MouseEvent& e) override;
     void mouseExit(const juce::MouseEvent& e) override;
+    void mouseDoubleClick(const juce::MouseEvent& e) override;
 
     // Preset contour application
     void applyContourSine();
@@ -87,6 +89,13 @@ private:
     void setHarmonicValue(int index, float val, bool notifyHost = true);
     void handleDrawAtPoint(juce::Point<float> pos, juce::Point<float> prevPos);
     void showContextMenu(int harmonicIndex);
+    void startTyping(int harmonicIndex);
+    void finishTyping(bool keep);
+    int columnAt(juce::Point<float> pos) const;
+    std::unique_ptr<juce::TextEditor> typing;
+    int typingIndex = -1, typingAt = -1;
+    bool pressedTool = false;
+    float footerTop = 0.0f;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(HarmonicCanvasComponent)
 };

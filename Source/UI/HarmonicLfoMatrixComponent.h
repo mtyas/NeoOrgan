@@ -6,7 +6,6 @@
 #include <vector>
 #include <memory>
 #include "../Common/ParameterIDs.h"
-#include "ParamSlider.h"
 #include "ParamControls.h"
 
 class NeoOrganAudioProcessor;
@@ -37,19 +36,23 @@ private:
         std::unique_ptr<ParamSlider> rateSlider;
         std::unique_ptr<ParamComboBox> divCombo;
 
+        std::unique_ptr<juce::Component> wave;
+        std::array<juce::Label, 2> labels;
         juce::Rectangle<int> columnArea;
+        float drawn = -1.0f;
     };
 
     std::array<ChannelStrip, 16> strips;
 
     // Macro Toolbar
-    juce::TextButton spreadButton { "SPREAD 90 DEG" };
-    juce::TextButton fullSpreadButton { "SPREAD 360 DEG" };
-    juce::TextButton syncAllButton { "SYNC ALL" };
-    juce::TextButton freeAllButton { "FREE ALL" };
-    juce::TextButton zeroDepthsButton { "RESET DEPTHS" };
-    juce::TextButton sineAllButton { "SINE ALL" };
-    juce::TextButton randomAllButton { "RANDOM ALL" };
+    juce::TextButton spreadButton { juce::CharPointer_UTF8("Phases: 90\xc2\xb0") };
+    juce::TextButton alignButton { "Phases: together" };
+    juce::TextButton fullSpreadButton { juce::CharPointer_UTF8("Phases: 360\xc2\xb0") };
+    juce::TextButton syncAllButton { "Sync all" };
+    juce::TextButton freeAllButton { "Free all" };
+    juce::TextButton zeroDepthsButton { "Depths to 0" };
+    juce::TextButton sineAllButton { "All sine" };
+    juce::TextButton randomAllButton { "All random" };
 
     // Attachments
     std::vector<std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment>> comboAttachments;

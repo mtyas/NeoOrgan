@@ -7,7 +7,7 @@
 
 class NeoOrganAudioProcessor;
 
-class HeaderComponent : public juce::Component
+class HeaderComponent : public juce::Component, private juce::Timer
 {
 public:
     HeaderComponent(NeoOrganAudioProcessor& processorToUse);
@@ -28,7 +28,7 @@ private:
     PresetBox presetComboBox { "NeoOrgan" };
     juce::TextButton prevPresetBtn { "<" };
     juce::TextButton nextPresetBtn { ">" };
-    juce::TextButton presetMenuBtn { "Options" };
+    juce::TextButton presetMenuBtn { "Preset..." };
 
     // Undo / Redo
     juce::TextButton undoBtn { "Undo" };
@@ -37,6 +37,10 @@ private:
 
     // MIDI Learn
     juce::TextButton midiLearnBtn { "MIDI Learn" };
+
+    void timerCallback() override;
+    int shownPreset = -2;
+    bool shownEdited = false;
 
     void selectModel(int modelIndex);
     void showPresetMenu();

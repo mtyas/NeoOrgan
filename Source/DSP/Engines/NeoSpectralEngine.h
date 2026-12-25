@@ -1,5 +1,7 @@
 #pragma once
 
+#include <cmath>
+
 #include "OrganEngine.h"
 #include <array>
 #include <vector>
@@ -9,6 +11,8 @@ namespace NeoOrganDSP
     class NeoSpectralEngine : public OrganEngine
     {
     public:
+        /** Where the filter's LFO is, -1 to 1, for the window */
+        float getLfoValue() const noexcept { return std::sin(lfoPhase); }
         NeoSpectralEngine();
         ~NeoSpectralEngine() override = default;
 

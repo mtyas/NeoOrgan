@@ -6,6 +6,29 @@ ModelControlsComponent::ModelControlsComponent(NeoOrganAudioProcessor& processor
     : processor(processorToUse)
 {
     updateActiveModel(0);
+    startTimerHz(10);
+}
+
+// Controls that change nothing at the moment are drawn faint
+void ModelControlsComponent::timerCallback()
+{
+    using namespace NeoOrganParams;
+    const auto on = [this](const juce::String& id) { return processor.getAPVTS().getRawParameterValue(id)->load() > 0.5f; };
+    const std::map<juce::String, bool> useful {
+        { hammondPercHarmonic, on(hammondPercEnable) }, { hammondPercDecay, on(hammondPercEnable) }, { hammondPercVolume, on(hammondPercEnable) },
+        { farfisaBoostAmount, on(farfisaBooster) }, { farfisaRepeatSync, on(farfisaRepeatEnable) },
+        { farfisaRepeatRate, on(farfisaRepeatEnable) && !on(farfisaRepeatSync) }, { farfisaRepeatDiv, on(farfisaRepeatEnable) && on(farfisaRepeatSync) },
+        { neoLfoRate, !on(neoLfoSync) }, { neoLfoDiv, on(neoLfoSync) }, { rollLoop, processor.getRoll().isLoaded() }, { rollPlay, processor.getRoll().isLoaded() } };
+    for (auto& item : items)
+    {
+        const auto it = useful.find(item.id);
+        const float alpha = it == useful.end() || it->second ? 1.0f : 0.45f;
+        if (item.comp->getAlpha() != alpha)
+        {
+            item.comp->setAlpha(alpha);
+            if (item.label != nullptr) item.label->setAlpha(alpha);
+        }
+    }
 }
 
 void ModelControlsComponent::clearControls()
@@ -14,6 +37,7 @@ void ModelControlsComponent::clearControls()
     buttonAttachments.clear();
     comboAttachments.clear();
     items.clear();
+    filterView.reset();
     removeAllChildren();
 }
 
@@ -21,19 +45,17 @@ void ModelControlsComponent::addRotaryKnob(const juce::String& paramId, const ju
 {
     auto slider = std::make_unique<ParamSlider>(processor.getAPVTS(), processor.getMidiLearn(), paramId, title);
     slider->setSliderStyle(juce::Slider::RotaryHorizontalVerticalDrag);
-    slider->setTextBoxStyle(juce::Slider::TextBoxBelow, false, 56, 14);
+    slider->setTextBoxStyle(juce::Slider::TextBoxBelow, false, 62, 15);
     addAndMakeVisible(*slider);
 
     sliderAttachments.push_back(std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(
         processor.getAPVTS(), paramId, *slider));
 
     auto label = std::make_unique<juce::Label>("", title);
-    label->setJustificationType(juce::Justification::centred);
-    label->setFont(juce::FontOptions(11.0f).withStyle("Bold"));
-    label->setColour(juce::Label::textColourId, NeoOrganLookAndFeel::getTextPrimary());
+    NeoOrganLookAndFeel::styleLabel(*label, label->getText());
     addAndMakeVisible(*label);
 
-    items.push_back({ std::move(slider), std::move(label) });
+    items.push_back({ std::move(slider), std::move(label), paramId });
 }
 
 void ModelControlsComponent::addRockerTab(const juce::String& paramId, const juce::String& title, const juce::Colour& tabCol)
@@ -48,7 +70,7 @@ void ModelControlsComponent::addRockerTab(const juce::String& paramId, const juc
     buttonAttachments.push_back(std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(
         processor.getAPVTS(), paramId, *toggle));
 
-    items.push_back({ std::move(toggle), nullptr });
+    items.push_back({ std::move(toggle), nullptr, paramId });
 }
 
 void ModelControlsComponent::addCombo(const juce::String& paramId, const juce::String& title, const juce::StringArray& options)
@@ -62,31 +84,27 @@ void ModelControlsComponent::addCombo(const juce::String& paramId, const juce::S
         processor.getAPVTS(), paramId, *combo));
 
     auto label = std::make_unique<juce::Label>("", title);
-    label->setJustificationType(juce::Justification::centred);
-    label->setFont(juce::FontOptions(11.0f).withStyle("Bold"));
-    label->setColour(juce::Label::textColourId, NeoOrganLookAndFeel::getTextPrimary());
+    NeoOrganLookAndFeel::styleLabel(*label, label->getText());
     addAndMakeVisible(*label);
 
-    items.push_back({ std::move(combo), std::move(label) });
+    items.push_back({ std::move(combo), std::move(label), paramId });
 }
 
 void ModelControlsComponent::addLinearSlider(const juce::String& paramId, const juce::String& title)
 {
     auto slider = std::make_unique<ParamSlider>(processor.getAPVTS(), processor.getMidiLearn(), paramId, title);
     slider->setSliderStyle(juce::Slider::LinearHorizontal);
-    slider->setTextBoxStyle(juce::Slider::TextBoxBelow, false, 56, 14);
+    slider->setTextBoxStyle(juce::Slider::TextBoxBelow, false, 62, 15);
     addAndMakeVisible(*slider);
 
     sliderAttachments.push_back(std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(
         processor.getAPVTS(), paramId, *slider));
 
     auto label = std::make_unique<juce::Label>("", title);
-    label->setJustificationType(juce::Justification::centred);
-    label->setFont(juce::FontOptions(11.0f).withStyle("Bold"));
-    label->setColour(juce::Label::textColourId, NeoOrganLookAndFeel::getTextPrimary());
+    NeoOrganLookAndFeel::styleLabel(*label, label->getText());
     addAndMakeVisible(*label);
 
-    items.push_back({ std::move(slider), std::move(label) });
+    items.push_back({ std::move(slider), std::move(label), paramId });
 }
 
 void ModelControlsComponent::buildControlsForHammond()
@@ -107,7 +125,7 @@ void ModelControlsComponent::buildControlsForVox()
 {
     clearControls();
     addRotaryKnob(NeoOrganParams::voxMixtureIV, "MIXTURE IV");
-    addLinearSlider(NeoOrganParams::voxWaveBlend, "FLUTE <-> REED");
+    addLinearSlider(NeoOrganParams::voxWaveBlend, "FLUTE / REED");
     addRotaryKnob(NeoOrganParams::voxVibratoRate, "VIB RATE");
     addRotaryKnob(NeoOrganParams::voxVibratoDepth, "VIB DEPTH");
     addRockerTab(NeoOrganParams::voxBassBoost, "BASS BOOST", NeoOrganLookAndFeel::getTabBassRed());
@@ -126,22 +144,22 @@ void ModelControlsComponent::buildControlsForFarfisa()
     addRockerTab(NeoOrganParams::farfisaStrings8, "STRINGS 8'", NeoOrganLookAndFeel::getTabStringsGreen());
     addRockerTab(NeoOrganParams::farfisaClarion4, "CLARION 4'", NeoOrganLookAndFeel::getTabClarionOrange());
     addRockerTab(NeoOrganParams::farfisaBooster, "BOOSTER", NeoOrganLookAndFeel::getTabClarionOrange());
-    addRotaryKnob(NeoOrganParams::farfisaBoostAmount, "BOOST AMT");
+    addRotaryKnob(NeoOrganParams::farfisaBoostAmount, "BOOST");
     addRockerTab(NeoOrganParams::farfisaRepeatEnable, "REPEAT", NeoOrganLookAndFeel::getTabFluteWhite());
-    addRotaryKnob(NeoOrganParams::farfisaRepeatRate, "REP RATE");
-    addRockerTab(NeoOrganParams::farfisaRepeatSync, "REP SYNC", NeoOrganLookAndFeel::getTabBassRed());
-    addCombo(NeoOrganParams::farfisaRepeatDiv, "REP DIV", NeoOrganParams::getSyncDivisionNames());
+    addRotaryKnob(NeoOrganParams::farfisaRepeatRate, "RATE");
+    addRockerTab(NeoOrganParams::farfisaRepeatSync, "SYNC", NeoOrganLookAndFeel::getTabBassRed());
+    addCombo(NeoOrganParams::farfisaRepeatDiv, "DIVISION", NeoOrganParams::getSyncDivisionNames());
     resized();
 }
 
 void ModelControlsComponent::addRollButton()
 {
-    auto button = std::make_unique<juce::TextButton>("LOAD ROLL...");
+    auto button = std::make_unique<juce::TextButton>("Load roll...");
     auto* b = button.get();
     const auto refresh = [this, b]
     {
         const auto& roll = processor.getRoll();
-        b->setButtonText(roll.isLoaded() ? roll.getName() : juce::String("LOAD ROLL..."));
+        b->setButtonText(roll.isLoaded() ? roll.getName() : juce::String("Load roll..."));
     };
     refresh();
     b->setTooltip("Plays a MIDI file like a punched paper roll. The crank sets its speed; while your DAW plays, it follows the song.");
@@ -169,11 +187,9 @@ void ModelControlsComponent::addRollButton()
     };
     addAndMakeVisible(*button);
     auto label = std::make_unique<juce::Label>("", "PAPER ROLL");
-    label->setJustificationType(juce::Justification::centred);
-    label->setFont(juce::FontOptions(11.0f).withStyle("Bold"));
-    label->setColour(juce::Label::textColourId, NeoOrganLookAndFeel::getTextPrimary());
+    NeoOrganLookAndFeel::styleLabel(*label, label->getText());
     addAndMakeVisible(*label);
-    items.push_back({ std::move(button), std::move(label) });
+    items.push_back({ std::move(button), std::move(label), {} });
 }
 
 void ModelControlsComponent::buildControlsForBarrel()
@@ -184,7 +200,7 @@ void ModelControlsComponent::buildControlsForBarrel()
     addRotaryKnob(NeoOrganParams::barrelCrankSpeed, "CRANK SPEED");
     addRotaryKnob(NeoOrganParams::barrelFlueLevel, "WOOD FLUE");
     addRotaryKnob(NeoOrganParams::barrelReedLevel, "BRASS REED");
-    addRotaryKnob(NeoOrganParams::barrelValveNoise, "TRACKER KNOCK");
+    addRotaryKnob(NeoOrganParams::barrelValveNoise, "VALVE KNOCK");
     addRotaryKnob(NeoOrganParams::barrelTremulant, "TREMULANT");
     addRollButton();
     addRockerTab(NeoOrganParams::rollPlay, "PLAY ROLL", NeoOrganLookAndFeel::getTabReedYellow());
@@ -197,14 +213,16 @@ void ModelControlsComponent::buildControlsForNeoSpectral()
     clearControls();
     addRotaryKnob(NeoOrganParams::neoSpectralMorph, "MORPH");
     addRotaryKnob(NeoOrganParams::neoHarmonicSpread, "SPREAD");
-    addRotaryKnob(NeoOrganParams::neoInharmonicTilt, "TILT");
+    addRotaryKnob(NeoOrganParams::neoInharmonicTilt, "STRETCH");
     addRotaryKnob(NeoOrganParams::neoFilterCutoff, "CUTOFF");
-    addRotaryKnob(NeoOrganParams::neoFilterReso, "RESO");
+    addRotaryKnob(NeoOrganParams::neoFilterReso, "RESONANCE");
     addCombo(NeoOrganParams::neoFilterMode, "MODE", { "LP", "BP", "HP", "Notch" });
-    addRotaryKnob(NeoOrganParams::neoFilterEnv, "FILT ENV");
+    addRotaryKnob(NeoOrganParams::neoFilterEnv, "ENVELOPE");
+    filterView = std::make_unique<FilterView>(processor.getAPVTS(), [this] { return processor.getSynth().getNeoLfo(); });
+    addAndMakeVisible(*filterView);
     addRotaryKnob(NeoOrganParams::neoLfoRate, "LFO RATE");
     addRockerTab(NeoOrganParams::neoLfoSync, "LFO SYNC", NeoOrganLookAndFeel::getAccentCyan());
-    addCombo(NeoOrganParams::neoLfoDiv, "LFO DIV", NeoOrganParams::getSyncDivisionNames());
+    addCombo(NeoOrganParams::neoLfoDiv, "DIVISION", NeoOrganParams::getSyncDivisionNames());
     addRotaryKnob(NeoOrganParams::neoLfoDepth, "LFO DEPTH");
     resized();
 }
@@ -220,65 +238,36 @@ void ModelControlsComponent::updateActiveModel(int modelIndex)
         case NeoOrganParams::ModelBarrel:      buildControlsForBarrel(); break;
         case NeoOrganParams::ModelNeoSpectral: buildControlsForNeoSpectral(); break;
     }
+    sendLookAndFeelChange(); // the new controls were made before they had this window's look
+    timerCallback();
     repaint();
 }
 
 void ModelControlsComponent::paint(juce::Graphics& g)
 {
-    auto area = getLocalBounds().toFloat();
-
-    juce::ColourGradient bg(juce::Colour(0xff22252e), 0.0f, 0.0f,
-                            juce::Colour(0xff171920), 0.0f, area.getHeight(), false);
-    g.setGradientFill(bg);
-    g.fillRoundedRectangle(area, 6.0f);
-    g.setColour(juce::Colour(0xff374151));
-    g.drawRoundedRectangle(area, 6.0f, 1.2f);
-
-    g.setColour(NeoOrganLookAndFeel::getAccentGold());
-    g.setFont(juce::FontOptions(11.0f).withStyle("Bold"));
-
-    juce::String title;
-    switch (currentModel)
-    {
-        case NeoOrganParams::ModelHammond:     title = "HAMMOND B3 TONAL CONTROLS & PERCUSSION"; break;
-        case NeoOrganParams::ModelVox:         title = "VOX CONTINENTAL DIVIDER & MIXTURE CONTROLS"; break;
-        case NeoOrganParams::ModelFarfisa:     title = "FARFISA COMPACT VOICE TABS & MULTI-TONE BOOSTER"; break;
-        case NeoOrganParams::ModelBarrel:      title = "BARREL ORGAN PNEUMATIC CRANK & PIPE CONTROLS"; break;
-        case NeoOrganParams::ModelNeoSpectral: title = "NEO SPECTRAL MORPHING, FILTER & MODULATION"; break;
-    }
-    g.drawText(title, 10, 4, 450, 16, juce::Justification::centredLeft, false);
+    static const char* const titles[] = { "HAMMOND B3: TONEWHEELS & PERCUSSION", "VOX CONTINENTAL: DIVIDERS & MIXTURE", "FARFISA COMPACT: VOICE TABS, BOOSTER & REPEAT",
+                                          "BARREL ORGAN: WIND, PIPES & PAPER ROLL", "NEO SPECTRAL: MORPH, FILTER & LFO" };
+    NeoOrganLookAndFeel::drawPanel(g, getLocalBounds(), titles[juce::jlimit(0, 4, currentModel)]);
 }
 
 void ModelControlsComponent::resized()
 {
-    auto area = getLocalBounds().reduced(8, 20);
-    int num = static_cast<int>(items.size());
-    if (num <= 0) return;
-
-    int itemW = area.getWidth() / num;
-
-    for (int i = 0; i < num; ++i)
+    auto area = getLocalBounds().reduced(8, 6).withTrimmedTop(15);
+    if (filterView != nullptr)
+        filterView->setBounds(area.removeFromRight(250).reduced(4, 0));
+    if (items.empty()) return;
+    const float cell = static_cast<float>(area.getWidth()) / static_cast<float>(items.size());
+    for (size_t i = 0; i < items.size(); ++i)
     {
-        auto box = area.removeFromLeft(itemW).reduced(2, 1);
-        if (items[i].label != nullptr)
-        {
-            auto labelBox = box.removeFromTop(16);
-            items[i].label->setBounds(labelBox);
-        }
-
-        if (items[i].comp != nullptr)
-        {
-            // For models with fewer items (Hammond, Vox, Barrel), center knobs with generous width
-            if (num <= 8)
-            {
-                int maxW = std::clamp(box.getWidth() - 6, 70, 130);
-                items[i].comp->setBounds(box.withSizeKeepingCentre(maxW, box.getHeight()));
-            }
-            else
-            {
-                const bool isButton = dynamic_cast<juce::TextButton*>(items[i].comp.get()) != nullptr;
-                items[i].comp->setBounds(isButton ? box.withSizeKeepingCentre(box.getWidth(), 34) : box);
-            }
-        }
+        const int x0 = area.getX() + juce::roundToInt(cell * static_cast<float>(i)), x1 = area.getX() + juce::roundToInt(cell * static_cast<float>(i + 1));
+        auto box = juce::Rectangle<int>(x0, area.getY(), x1 - x0, area.getHeight()).reduced(3, 0);
+        auto* comp = items[i].comp.get();
+        if (items[i].label != nullptr) items[i].label->setBounds(box.removeFromTop(14));
+        if (dynamic_cast<juce::ComboBox*>(comp) != nullptr || dynamic_cast<juce::TextButton*>(comp) != nullptr)
+            comp->setBounds(box.withSizeKeepingCentre(juce::jmin(box.getWidth(), 126), 24).translated(0, -7));
+        else if (dynamic_cast<juce::ToggleButton*>(comp) != nullptr)
+            comp->setBounds(currentModel == NeoOrganParams::ModelFarfisa ? box : box.withSizeKeepingCentre(juce::jmin(box.getWidth(), 122), 24));
+        else
+            comp->setBounds(box);
     }
 }

@@ -16,14 +16,24 @@ Unlike sample libraries or simplified organ emulations, NeoOrgan features **five
 
 ![NeoOrgan Main GUI](screenshots/neoorgan_hammond_contour.png)
 
-The NeoOrgan user interface is divided into six logical functional areas:
+From top to bottom:
 
-1. **Header Bar**: Displays the plugin title ("NEO ORGAN by mtyas"), Undo / Redo controls, Preset Browser, Options menu, Model Selector tabs, and the MIDI Learn toggle.
-2. **Harmonic Console Switcher**: Toggles between the **Harmonic Contour** canvas and the **16-LFO Matrix**.
-3. **Harmonic Console**: Central visual display for shaping the 16 harmonic drawbars or configuring per-drawbar LFO modulators.
-4. **Model-Specific Controls**: Context-sensitive control deck that dynamically updates to display the unique controls for the currently selected engine (Hammond, Vox, Farfisa, Barrel Organ, or Neo Spectral).
-5. **Effects Rack & Master Section**: Studio processing rack including Rotary Speaker, Vibrato & Tube Drive, Stereo Delay, 4-Mode Reverb, and Master Output controls.
-6. **Virtual Keyboard**: Onscreen interactive keyboard with animated key states.
+1. **Header**: Undo, Redo, A/B, the presets, the five organs and **MIDI Learn**. A dot in front of the preset's name means the sound has been changed since it was loaded.
+2. **Three pages**: **Drawbars**, **Drawbar LFOs** and **Manuals & Cabinet**.
+3. **The organ's own controls**: These change with the organ you choose.
+4. **Effects and Master**: Rotary speaker, vibrato and amplifier, delay, reverb, swell and volume, with an output meter.
+5. **Keyboard**: Shows and plays notes. With a split keyboard, the coloured edge shows which manual each key plays.
+
+Drag the bottom-right corner to resize the window. Everything grows with it, and the size is saved in your project.
+
+These work on every control:
+
+- **Drag** to change it, or hold **Shift** for small steps. **Double-click** resets it.
+- **Click the number** under a knob to type a value, with or without its unit. Note names such as `C3` work for the split points.
+- **Right-click** to type a value, reset it, or connect a MIDI controller.
+- **Rest the mouse** on it to read what it does.
+
+Gold shows settings. Blue shows what moves by itself: the LFOs, and controls waiting for MIDI Learn. A faint control has no effect at the moment, for example the delay's knobs while its **Mix** is 0.
 
 ---
 
@@ -50,9 +60,12 @@ NeoOrgan provides 16 harmonic intervals for each note:
 | 15 | **12th** Harmonic | 12.0× | Black |
 | 16 | **16th** Harmonic | 16.0× | White |
 
-### Harmonic Contour Mode
+### The Drawbars Page
 - **Individual Drawbar Drag**: Click and drag vertically on any drawbar node (or anywhere within its column) to adjust its level between `0` (silent) and `8` (maximum amplitude).
 - **Freehand Contour Drawing**: Click and drag horizontally across multiple drawbars to sculpt complex harmonic contours in a single gesture. A golden cubic Bezier curve smoothly interpolates between drawbar levels.
+- **Type a level**: Click the number below a drawbar.
+- **LFO depth**: Shift-drag, or drag the blue handle. The blue dot shows where the LFO has the drawbar now.
+- **Double-click** resets a drawbar and its LFO depth. **Right-click** has more.
 - **Harmonic Quick-Preset Buttons**:
   - `Sine (8')`: Isolates the fundamental 8' drawbar.
   - `Classic 888`: Traditional jazz organ foundation (`88 8000 000`).
@@ -66,13 +79,14 @@ NeoOrgan provides 16 harmonic intervals for each note:
 
 ---
 
-## 4. 16-Tonewheel LFO Matrix
+## 4. Drawbar LFOs
 
 ![NeoOrgan 16-LFO Matrix](screenshots/neoorgan_hammond_lfo.png)
 
-Clicking the **16-LFO MATRIX** button in the upper console reveals an independent modulation channel for each of the 16 harmonic drawbars.
+The **Drawbar LFOs** page has an LFO for each of the 16 drawbars.
 
 ### Per-Harmonic Controls:
+- **The picture**: Drag up or down for depth and sideways for speed. The dot shows where the LFO is now.
 - **Waveform Selector**: Choose from `Sine`, `Triangle`, `Sawtooth`, `Square`, or `Random (Sample & Hold)`.
 - **LFO Depth**: Sets the modulation depth applied to the drawbar level.
 - **Tempo Sync Toggle (`SYNC`)**: Locks LFO rate to host DAW tempo subdivisions (1/1, 1/2, 1/4, 1/8, 1/16, etc.) or allows free-running Hertz rates (0.05 Hz to 20 Hz).
@@ -84,11 +98,10 @@ NeoOrgan incorporates an intelligent zero-clamping bipolar modulation algorithm:
 - When a drawbar is at maximum (`8.0`), positive LFO excursions are softly saturated, while negative excursions smoothly modulate downward.
 
 ### Global Helper Functions:
-- **SPREAD 90 DEG**: Offsets adjacent LFO phases by 90° for progressive cascading wave motion.
-- **SPREAD 360 DEG**: Distributes LFO start phases evenly around a complete 360° circle for swirling, evolving timbres.
-- **SYNC ALL / FREE ALL**: Synchronizes all 16 LFOs to DAW tempo or releases them to free Hz mode.
-- **SINE ALL / RANDOM ALL**: Instantly assigns Sine or S&H waveforms across all 16 channels.
-- **RESET DEPTHS**: Silences all modulation depths to 0.
+- **Phases: together / 90° / 360°**: Starts all LFOs together, each a quarter turn after the last, or spread evenly over one turn.
+- **Sync all / Free all**: Ties all 16 LFOs to the DAW's tempo, or sets them free in Hz.
+- **All sine / All random**: Gives every LFO that waveform.
+- **Depths to 0**: Stops all LFOs.
 
 ---
 
@@ -116,11 +129,11 @@ The lower manual has nine drawbars and the pedals have two. Each can be the same
 
 ### Registrations
 
-Twelve buttons hold the drawbars of all three manuals. Click one to use it. To change one, click **STORE**, then the button. With **Keys Pick** on, twelve keys starting at **From Key** pick registrations instead of playing, like the reversed keys of a console organ. Registrations are saved in your project.
+Twelve buttons hold the drawbars of all three manuals. Click one to use it. To change one, click **Store**, then the button. With **Keys** on, twelve keys starting at **First Key** pick registrations instead of playing, like the reversed keys of a console organ. Registrations are saved in your project.
 
 ### Hardware Drawbars
 
-**Hardware Drawbars...** connects a drawbar controller, or any row of sliders:
+**Connect drawbars...** connects a drawbar controller, or any row of sliders:
 
 - **Learn**: Choose a manual, then move each drawbar once, 16' first. The header of the panel shows which one is next.
 - **B4 controller map**: Uses CC 12-20 for the upper manual, 21-29 for the lower manual, and 33 and 35 for the pedals.
@@ -129,6 +142,7 @@ If pulling a drawbar out makes NeoOrgan's drawbar go down, choose **Pulled out s
 
 ### Tuning and MPE
 
+- **Tune**, **Transpose** and **Wheel Bend**: Fine tuning in cents, transposing in semitones, and how far the pitch wheel bends.
 - **Tuning**: Built-in scales, Scala files (.scl and .kbm) and MTS-ESP. The tuning is saved in your project.
 - **MPE**: For MPE keyboards. Each key bends on its own (set **MPE Bend** to match your keyboard, usually 48 semitones), and pressing harder makes it up to twice as loud. While MPE is on, MIDI Channels mode plays the upper manual only.
 
@@ -152,7 +166,7 @@ Meticulous recreation of the vintage 1950s tonewheel architecture:
 
 ### 5.2 Vox Continental Combo Organ
 The quintessential British transistor combo organ used by The Doors, The Beatles, and The Animals:
-- **Flute <-> Reed Wave Blending**: Recreates the unique dual drawbar busbars. Blends between gentle sinusoidal filtering (*Flute*) and raw, raspy frequency-divided pulses (*Reed*).
+- **Flute / Reed**: Recreates the unique dual drawbar busbars. Blends between gentle sinusoidal filtering (*Flute*) and raw, raspy frequency-divided pulses (*Reed*).
 - **Mixture IV**: Introduces a multi-rank chorus overtone cluster (2nd, 3rd, 4th, and 5th harmonics).
 - **Vib Rate & Depth**: Transistorized vibrato oscillator circuit.
 - **Bass Boost**: Engages low-frequency resonant shelving for solid, punchy bass lines.
@@ -178,8 +192,9 @@ A tribute to traditional French street fairground and mechanical cylinder barrel
 A futuristic, modern synthesizer engine built directly upon NeoOrgan's 16-partial additive core:
 - **Morph**: Seamlessly warps the harmonic spectrum from warm pure fundamentals to metallic, inharmonic, or bell-like partial structures.
 - **Spread**: Pans even and odd harmonics across the stereo field for wide, immersive textures.
-- **Tilt**: Tilts the overall harmonic spectral slope (boosting low partials or brightening high overtones).
+- **Stretch**: Stretches the upper harmonics out of tune, for metal and glass.
 - **Filter Section**: Resonant multi-mode ladder filter (`Low-Pass`, `Band-Pass`, `High-Pass`) with Cutoff and Resonance controls.
+- **The filter's picture**: Drag the point sideways for Cutoff and up or down for Resonance. Blue shows how far the LFO and envelope move it.
 - **Filter Envelope & LFO**: Dedicated modulation envelope and tempo-syncable LFO routed directly to filter cutoff.
 
 ---
@@ -197,11 +212,11 @@ A comprehensive physical model of the classic dual-rotor speaker cabinet:
 ### 6.2 Vibrato & Drive
 - **Scanner Vibrato**: Models the 16-stage LC delay line and mechanical rotating scanner disc found in Hammond consoles. Select from `V-1`, `V-2`, `V-3` (pure vibrato) or `C-1`, `C-2`, `C-3` (vibrato mixed with dry signal for rich chorus).
 - **Amplifier**: What the drive belongs to. **Organ Preamp** is the original. **Tweed Combo** is warm and sags when pushed, **Clean Combo** is scooped and glassy, **British Stack** is loud in the middle, and **Transistor Amp** stays clean until it suddenly doesn't. Add a loudspeaker with **Cabinet** on the Manuals & Cabinet page.
-- **Tube Drive & Mix**: From subtle analog warmth to an aggressive overdriven growl. The amplifier is only heard as far as **Tube Mix** is turned up.
+- **Tube Drive & Mix**: From subtle analog warmth to an aggressive overdriven growl. The amplifier is only heard as far as its **Mix** is turned up. **Tone** opens or closes its top end.
 
 ### 6.3 Stereo Delay
 - **Modes**: `Digital Stereo`, `Ping-Pong`, and `Tape Echo`.
-- **Controls**: `Time` (ms or synced beats), `Feedback` (repeats up to self-oscillation), `Tone` (high-frequency damping filter), and `Dly Mix`.
+- **Controls**: `Time` (ms or synced beats), `Feedback` (repeats up to self-oscillation), `Tone` (high-frequency damping filter), and `Mix`.
 
 ### 6.4 Algorithmic Reverb
 Four meticulously voiced algorithmic reverb programs:
@@ -210,7 +225,7 @@ Four meticulously voiced algorithmic reverb programs:
    A second list picks the tank: **Studio** (the original), **Short** (two springs from a small combo), **Long** (three springs from a console, slow to answer and long to fade) or **Rattling** (cheap, wobbly and full of boing).
 3. **Studio Plate**: Smooth, dense, bright plate reverberation ideal for leads and solos.
 4. **Ambient Cloud**: Ethereal, shimmering reverb with integrated pitch-shifted delay loops and endless diffusion.
-- **Controls**: `Decay` (reverberation time), `Damp` (high-frequency decay absorption), `Room` (room size and early reflection spacing), and `Rev Mix`.
+- **Controls**: `Decay` (reverberation time), `Damp` (high-frequency decay absorption), `Room` (room size and early reflection spacing), and `Mix`.
 
 ---
 
@@ -218,10 +233,10 @@ Four meticulously voiced algorithmic reverb programs:
 
 - **Swell**: Models the traditional organ swell expression pedal, non-linearly scaling volume and brightness.
 - **Master Volume**: Overall output gain (-24 dB to +6 dB).
-- **Velocity Sensitivity (`VEL SENS`)**: Allows keyboard velocity to dynamically modulate initial attack amplitude and filter brightness (can be set to `0` for authentic non-velocity-sensitive organ behavior).
+- **Velocity Sensitivity (`VELOCITY`)**: Allows keyboard velocity to dynamically modulate initial attack amplitude and filter brightness (can be set to `0` for authentic non-velocity-sensitive organ behavior).
 - **Undo / Redo**: Instant multi-level undo/redo history tracking all drawbar, knob, and parameter modifications.
 - **A B**: Keeps two versions of the sound to compare: click to switch, right-click to copy the one you hear to the other. B starts as a copy of A. MIDI assignments stay as they are, Undo starts afresh after a switch, and only the version you hear is saved with the project.
-- **MIDI Learn**: Click `MIDI Learn` (illuminating cyan), move any UI control, and move a physical hardware slider, knob, or pedal on your MIDI controller to instantly map them.
+- **MIDI Learn**: Click `MIDI Learn` (it turns blue), move any UI control, and move a physical hardware slider, knob, or pedal on your MIDI controller to instantly map them.
 
 ---
 
