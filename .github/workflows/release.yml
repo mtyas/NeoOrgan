@@ -88,7 +88,7 @@ jobs:
           Copy-Item "README.md" -Destination dist/package/
           Copy-Item "docs/MANUAL.md" -Destination dist/package/
           $tagName = "${{ github.ref_name }}"
-          if ([string]::IsNullOrEmpty($tagName) -or $tagName -notmatch '^v') { $tagName = "v1.1.0" }
+          if ([string]::IsNullOrEmpty($tagName) -or $tagName -notmatch '^v') { $tagName = "v1.2.0" }
           $zipName = "NeoOrgan-$tagName-Windows-x64.zip"
           Compress-Archive -Path dist/package/* -DestinationPath $zipName -Force
           Write-Host "Created archive: $zipName"
@@ -120,7 +120,7 @@ jobs:
           cp README.md dist/package/
           cp docs/MANUAL.md dist/package/
           TAG_NAME="${{ github.ref_name }}"
-          if [[ -z "$TAG_NAME" || "$TAG_NAME" != v* ]]; then TAG_NAME="v1.1.0"; fi
+          if [[ -z "$TAG_NAME" || "$TAG_NAME" != v* ]]; then TAG_NAME="v1.2.0"; fi
           ZIP_NAME="NeoOrgan-${TAG_NAME}-macOS-Universal.zip"
           cd dist/package && zip -r "../../${ZIP_NAME}" * && cd ../..
           echo "Created archive: ${ZIP_NAME}"
@@ -135,7 +135,7 @@ jobs:
           cp README.md dist/package/
           cp docs/MANUAL.md dist/package/
           TAG_NAME="${{ github.ref_name }}"
-          if [[ -z "$TAG_NAME" || "$TAG_NAME" != v* ]]; then TAG_NAME="v1.1.0"; fi
+          if [[ -z "$TAG_NAME" || "$TAG_NAME" != v* ]]; then TAG_NAME="v1.2.0"; fi
           TAR_NAME="NeoOrgan-${TAG_NAME}-Linux-x64.tar.gz"
           tar -czvf "${TAR_NAME}" -C dist/package .
           echo "Created archive: ${TAR_NAME}"
@@ -185,12 +185,14 @@ jobs:
             - **Linux (x64)**: `CLAP`, `VST3`, `Standalone` (`NeoOrgan-${{ github.ref_name }}-Linux-x64.tar.gz`)
 
             ### New in this version
-            - **A redesigned window** that scales, with pictures you can drag, typed values and calmer colours.
-            - **Three manuals**, registrations and hardware drawbars.
-            - **Four amplifiers**, a choice of spring tanks and a truer rotary cabinet.
-            - **Tunings, MPE** and paper rolls for the barrel organ.
-            - Search and favourites for presets, and A/B compare.
-            - Fixed: Master Tuning and Pitch Bend Range did nothing, switching models failed, and the window could crash when it opened with a tempo-synced LFO.
+            - **Church Plate** is a new, dense plate without an echo, and every reverb can be adjusted while it sounds.
+            - **Age** wears the wheels instead of adding noise.
+            - **Barrel organ**: sag, crank and tremulant follow a real bellows and are never quite the same twice.
+            - **Neo Spectral**: waves without clicks, and an LFO for the cutoff, the morph or both.
+            - **56 new presets**; the first 37 are kept under Version 1. A browser with favourites, categories, search and your own presets.
+            - Fixed: clicks in the spring tank and the tape echo.
+
+            Existing projects: Age, Church Plate, the barrel organ and Neo Spectral morph 2 to 4 sound different from 1.1.
 
             ### Features
             - **5 Tonal Engines**: Hammond B3 Tonewheel, Vox Continental Combo, Farfisa Compact Combo with Booster, French Mechanical Barrel Organ (*Orgue de Barbarie*), and Neo Spectral Additive Synthesizer.
@@ -198,5 +200,5 @@ jobs:
             - **16-Tonewheel LFO Matrix**: Independent per-harmonic modulation with Sine/Triangle/Saw/Square/S&H shapes, tempo sync, phase spreading, and zero-clamping bipolar modulation.
             - **Physical Leslie Rotary Speaker**: Dual-rotor horn & drum physics simulation with click-and-drag RPM speed adjustment on the rotating graphic.
             - **Studio Effects Rack**: 4-mode algorithmic reverb (Cathedral Hall, Spring Tank, Studio Plate, Ambient Cloud), Scanner Vibrato & Tube Drive, Stereo Cross-Delay.
-            - **20 Curated Factory Presets** & User Preset Management.
+            - **93 Factory Presets** & User Preset Management.
             - **Full MIDI Learn & 64-Step Undo/Redo**.
