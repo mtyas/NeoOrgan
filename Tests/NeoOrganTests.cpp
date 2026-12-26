@@ -10,6 +10,7 @@
 #include "../Source/Engine/UndoHistoryManager.h"
 #include "../Source/Engine/PresetManager.h"
 #include "ManualTests.h"
+#include "SoundTests.h"
 
 // Dummy AudioProcessor for testing APVTS and PresetManager
 class TestDummyProcessor : public juce::AudioProcessor
@@ -459,6 +460,14 @@ int main(int argc, char* argv[])
     if (auto* pDec = apvts.getParameter(NeoOrganParams::reverbDecay))
         pDec->setValueNotifyingHost(1.0f); // Max decay (15 seconds)
 
+    synth.handleMidiEvent(juce::MidiMessage::noteOn(1, 60, 1.0f), apvts);
+    for (int b = 0; b < 40; ++b)
+    {
+        testBuf.clear();
+        synth.renderBlock(testBuf, apvts, testPlayhead);
+    }
+    synth.handleMidiEvent(juce::MidiMessage::noteOff(1, 60), apvts);
+
     // Render silence for 700 blocks (~8 seconds) to verify decay towards zero. At a 15 second
     // decay time that should be about -32 dB, comfortably past the -20 dB checked below.
     float initialPlateRms = 0.0f;
@@ -726,6 +735,7 @@ int main(int argc, char* argv[])
     std::cout << "-> [PASS] Performance controls verified." << std::endl;
 
     ManualTests { apvts }.run();
+    SoundTests { apvts }.run();
 
     std::cout << "========================================" << std::endl;
     std::cout << "  ALL TESTS PASSED SUCCESSFULLY!        " << std::endl;

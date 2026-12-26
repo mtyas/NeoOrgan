@@ -10,8 +10,10 @@ struct PresetInfo
 {
     juce::String name;
     juce::String category;
-    juce::File file;
-    bool isFactory = false;
+    juce::String description;
+    juce::File file; // the player's own presets
+    int factoryIndex = -1; // those that come with the plugin
+    bool isFactory() const { return factoryIndex >= 0; }
 };
 
 class PresetManager
@@ -38,8 +40,12 @@ public:
     static void completeState(juce::ValueTree& state, juce::AudioProcessorValueTreeState& apvts, bool isPreset);
 
     bool loadPresetFromFile(const juce::File& file, bool copyToUserFolder = false);
-    bool saveCurrentPreset(const juce::String& presetName, const juce::String& category = "User");
+    bool saveCurrentPreset(const juce::String& presetName, const juce::String& category = "My Presets");
     bool overwriteCurrentPreset();
+    bool exists(const juce::String& name, const juce::String& category) const;
+    /** Only the player's own presets can be renamed, or moved to the bin */
+    bool renamePreset(int index, const juce::String& newName);
+    bool removePreset(int index);
     bool saveCurrentPresetToFile(const juce::File& file);
 
     void selectPreviousPreset();
@@ -47,7 +53,6 @@ public:
 
     juce::File getPresetsDirectory() const;
     void openPresetsFolderInExplorer();
-    void restoreFactoryPresets();
 
     std::function<void()> onPresetsChanged;
 
@@ -64,7 +69,6 @@ private:
     std::vector<float> loadedSound;
     std::atomic<bool> editedBefore { false };
 
-    void createFactoryPresets();
-    void createPresetFile(const juce::File& file, const juce::String& name, const juce::String& category,
-                          const std::vector<std::pair<juce::String, float>>& paramValues);
+    void applySound(juce::ValueTree state);
+    juce::File fileFor(const juce::String& name, const juce::String& category) const;
 };

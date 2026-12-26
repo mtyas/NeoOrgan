@@ -28,7 +28,8 @@ public:
             g.drawText(name, juce::Rectangle<float>(x(hz) + 3.0f, area.getBottom() - 12.0f, 24.0f, 11.0f), juce::Justification::left, false);
         }
         const float cutoff = value(NeoOrganParams::neoFilterCutoff), q = value(NeoOrganParams::neoFilterReso);
-        const float depth = value(NeoOrganParams::neoLfoDepth) * 1.5f, env = value(NeoOrganParams::neoFilterEnv) * 3.0f;
+        const int target = juce::roundToInt(value(NeoOrganParams::neoLfoTarget));
+        const float amount = value(NeoOrganParams::neoLfoDepth), depth = target == NeoOrganParams::LfoToMorph ? 0.0f : amount * 1.5f, env = value(NeoOrganParams::neoFilterEnv) * 3.0f;
         const float low = x(cutoff * std::exp2(-depth + juce::jmin(env, 0.0f))), high = x(cutoff * std::exp2(depth + juce::jmax(env, 0.0f)));
         const auto blue = NeoOrganLookAndFeel::getAccentCyan(), gold = NeoOrganLookAndFeel::getAccentGold();
         if (high - low > 1.0f)
@@ -55,6 +56,23 @@ public:
         {
             g.setColour(blue);
             g.drawVerticalLine(juce::roundToInt(x(cutoff * std::exp2(depth * lfo()))), area.getY(), area.getBottom());
+        }
+        if (target != NeoOrganParams::LfoToCutoff && amount > 0.001f)
+        {
+            // Where the LFO has the morph now
+            const auto strip = area.reduced(14.0f, 0.0f).removeFromTop(20.0f);
+            g.setColour(NeoOrganLookAndFeel::getWell().withAlpha(0.85f));
+            g.fillRect(area.withHeight(20.0f));
+            const auto at = [&](float morph) { return strip.getX() + strip.getWidth() * juce::jlimit(0.0f, 4.0f, morph) / 4.0f; };
+            const char* const names[] = { "sine", "pipe", "saw", "bell", "vowel" };
+            g.setColour(NeoOrganLookAndFeel::getTextSecondary());
+            for (int i = 0; i < 5; ++i)
+                g.drawText(names[i], juce::Rectangle<float>(30.0f, 11.0f).withCentre({ at(static_cast<float>(i)), area.getY() + 7.0f }), juce::Justification::centred, false);
+            const float morph = value(NeoOrganParams::neoSpectralMorph), y = area.getY() + 16.0f;
+            g.setColour(blue.withAlpha(0.35f));
+            g.fillRect(juce::Rectangle<float>::leftTopRightBottom(at(morph - 2.0f * amount), y - 1.0f, at(morph + 2.0f * amount), y + 1.0f));
+            g.setColour(blue);
+            g.fillEllipse(juce::Rectangle<float>(6.0f, 6.0f).withCentre({ at(morph + 2.0f * amount * lfo()), y }));
         }
         g.restoreState();
         const auto point = handle();
@@ -125,7 +143,7 @@ private:
     {
         if (!isShowing()) return;
         float now = value(NeoOrganParams::neoLfoDepth) > 0.0f ? lfo() : 0.0f;
-        for (const auto& id : { NeoOrganParams::neoFilterCutoff, NeoOrganParams::neoFilterReso, NeoOrganParams::neoFilterMode, NeoOrganParams::neoFilterEnv, NeoOrganParams::neoLfoDepth })
+        for (const auto& id : { NeoOrganParams::neoFilterCutoff, NeoOrganParams::neoFilterReso, NeoOrganParams::neoFilterMode, NeoOrganParams::neoFilterEnv, NeoOrganParams::neoLfoDepth, NeoOrganParams::neoLfoTarget, NeoOrganParams::neoSpectralMorph })
             now = now * 31.0f + value(id);
         if (std::exchange(drawn, now) != now) repaint();
     }

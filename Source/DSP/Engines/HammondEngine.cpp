@@ -125,6 +125,7 @@ namespace NeoOrganDSP
         activeNoteCount = 0;
         percussionArmed = true;
         percussionEnv = 0.0f;
+        ageNow = 0.0f;
     }
 
     int HammondEngine::getTonewheelForHarmonic(int midiNote, int harmonicIndex)
@@ -331,23 +332,30 @@ namespace NeoOrganDSP
             }
         }
 
-        // Age: magnets weaken unevenly, wheels leak into their neighbours in the same bin, and all of them
-        // whisper through the wiring
+        // Age: magnets weaken unevenly, tired capacitors dull the top, and worn wheels run a little out of round.
+        // Only wheels that are playing are touched, so an old organ is as quiet between the notes as a new one.
         const float age = params.hammondAge->load();
-        if (age > 0.001f)
+        ageNow += (age - ageNow) * (1.0f - std::exp(-static_cast<float>(numSamples) / (static_cast<float>(currentSampleRate) * 0.03f)));
+        if (age == 0.0f && ageNow < 1.0e-4f) ageNow = 0.0f;
+        const float seconds = static_cast<float>(numSamples) / static_cast<float>(currentSampleRate);
+        float drift = 1.0f;
+        if (ageNow > 0.0f)
         {
-            const auto fresh = finalTargetGains;
             for (int w = 0; w < NUM_TONEWHEELS; ++w)
             {
                 const auto i = static_cast<size_t>(w);
-                float leak = 0.0f;
-                for (const int neighbour : { w - 24, w - 1, w + 1, w + 24 })
-                    if (neighbour >= 0 && neighbour < NUM_TONEWHEELS)
-                        leak += fresh[static_cast<size_t>(neighbour)];
-                finalTargetGains[i] = fresh[i] * (1.0f + age * 0.45f * wheelWear[i]) + leak * age * 0.012f
-                                    + (activeNoteCount > 0 ? age * 0.0025f * (1.2f + wheelWear[i]) : 0.0f);
+                auto& turn = wearPhases[i];
+                turn += seconds * (0.7f + 1.9f * std::abs(wheelWear[i])); // each at its own pace
+                turn -= std::floor(turn);
+                if (finalTargetGains[i] <= 0.0f) continue;
+                const float height = static_cast<float>(w) / static_cast<float>(NUM_TONEWHEELS - 1);
+                const float decibels = 4.5f * wheelWear[i] - 9.0f * height * height + 1.8f * std::sin(TWO_PI * turn);
+                finalTargetGains[i] *= std::pow(10.0f, ageNow * decibels * 0.05f);
             }
+            // The motor hunts for its speed: a slow drift that never repeats, up to 7 cents either way
+            drift = 1.0f + ageNow * 0.0065f * motor.step(seconds, 0.7f);
         }
+        const float bow = 0.55f * ageNow; // worn teeth: an octave on top of each wheel
 
         // 3. Continuous block gain ramp: eliminates block-boundary click with 100% C0 continuity
         // Time constant ~5ms provides silky click-free attack and release
@@ -373,6 +381,7 @@ namespace NeoOrganDSP
         }
 
         // 4. Per-sample audio rendering
+        const float ratio = tuningRatio * drift;
         for (int s = 0; s < numSamples; ++s)
         {
             float sampleAcc = 0.0f;
@@ -384,9 +393,11 @@ namespace NeoOrganDSP
                 float wGain = wheelStartGains[w] + static_cast<float>(s) * wheelGainSteps[w];
                 if (wGain > 0.00001f)
                 {
-                    sampleAcc += std::sin(wheelPhases[w]) * wGain;
+                    const float wave = std::sin(wheelPhases[w]);
+                    sampleAcc += wave * wGain;
+                    if (bow > 0.0f && w < 60) sampleAcc += bow * (wave * wave - 0.5f) * wGain;
                 }
-                wheelPhases[w] += wheelPhaseIncs[w] * tuningRatio;
+                wheelPhases[w] += wheelPhaseIncs[w] * ratio;
                 if (wheelPhases[w] >= TWO_PI) wheelPhases[w] -= TWO_PI;
             }
 

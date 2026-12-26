@@ -3,7 +3,7 @@
 **A Next-Generation Multi-Engine Organ & Additive Synthesizer**  
 *Created by [mtyas](https://github.com/mtyas)*
 
-[![Presets](https://img.shields.io/badge/Presets-20%20Curated%20Factory-purple.svg?style=for-the-badge)](docs/MANUAL.md#8-factory-presets)
+[![Presets](https://img.shields.io/badge/Presets-93-purple.svg?style=for-the-badge)](docs/MANUAL.md#8-presets)
 [![Latest Release](https://img.shields.io/github/v/release/mtyas/NeoOrgan?color=brightgreen&label=Download%20Release&style=for-the-badge)](https://github.com/mtyas/NeoOrgan/releases/latest)
 [![Formats](https://img.shields.io/badge/Formats-VST3_%7C_CLAP_%7C_AU_%7C_Standalone-green.svg?style=for-the-badge)](https://github.com/free-audio/clap)
 [![License](https://img.shields.io/badge/License-GPL_3.0-lightgrey.svg?style=for-the-badge)](https://www.gnu.org/licenses/gpl-3.0.html)
@@ -31,9 +31,9 @@ Built with modern C++20 and JUCE 8, NeoOrgan goes far beyond static sample playb
 > [!IMPORTANT]
 > ### 🎪 French Mechanical Barrel Organ (*Orgue de Barbarie*)
 > Most virtual organ plugins restrict themselves to standard electrical tonewheels and transistor combos. NeoOrgan models a rare, deeply characterful **physical air instrument**:
-> - **Pneumatic Bellows Pressure Sag**: Unlike electric tonewheels which produce infinite stable power, a mechanical barrel organ relies on a hand-cranked pneumatic bellows. When you strike dense 10-note chords, air rushes through dozens of pipes simultaneously, abruptly dropping the internal bellows pressure. This causes the pitch across all notes to sag naturally and the timbre to dynamically choke—recreating the fragile acoustic charm of vintage Parisian street organs and fairground carousels.
+> - **Pneumatic Bellows Pressure Sag**: Unlike electric tonewheels which produce infinite stable power, a mechanical barrel organ relies on a hand-cranked pneumatic bellows. When you strike dense 10-note chords, air rushes through dozens of pipes simultaneously, abruptly dropping the internal bellows pressure. The bellows take a moment to fill again. The pitch across all notes sags, and the sound gets softer and duller—recreating the fragile acoustic charm of vintage Parisian street organs and fairground carousels.
 > - **Mechanical Tracker Knock Transients**: Models the acoustic percussive impact of physical wooden levers and trackers knocking together as valves open and close.
-> - **Continuous Hand-Crank Momentum**: Manipulate virtual cranking speed in real time to introduce expressive mechanical wow, flutter, and pitch variation.
+> - **Continuous Hand-Crank Momentum**: Turn the crank slowly and the wind drops between the strokes; turn it fast and it is strong and steady. No two turns are quite the same.
 
 > [!TIP]
 > ### 🎛️ Dual-Mode Harmonic Console & 16-Tonewheel LFO Matrix
@@ -95,7 +95,7 @@ NeoOrgan is an integral member of the **MTYAS Audio Suite**, pairing seamlessly 
 | French Mechanical Barrel Organ | Neo Spectral Additive Synthesizer |
 |:---:|:---:|
 | ![French Barrel Organ](docs/screenshots/neoorgan_barrel.png) | ![Neo Spectral](docs/screenshots/neoorgan_spectral.png) |
-| *Physical pneumatic bellows simulation with heavy-chord pressure sag, wooden tracker knock, and crank momentum.* | *16-harmonic modern additive synthesis engine with resonant ladder filter, envelope tracking, and stereo spread.* |
+| *Physical pneumatic bellows simulation with heavy-chord pressure sag, wooden tracker knock, and crank momentum.* | *16-harmonic modern additive synthesis engine with a resonant filter, an envelope, stereo spread, and an LFO for the cutoff, the morph or both.* |
 
 | Vox Continental Combo | Farfisa Compact Combo |
 |:---:|:---:|

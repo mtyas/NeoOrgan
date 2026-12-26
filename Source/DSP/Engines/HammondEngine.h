@@ -1,6 +1,7 @@
 #pragma once
 
 #include "OrganEngine.h"
+#include "../Wander.h"
 #include <array>
 #include <vector>
 #include <random>
@@ -80,6 +81,9 @@ namespace NeoOrganDSP
 
         // How each wheel of a well-used organ differs from new, from -1 to 1
         std::array<float, NUM_TONEWHEELS> wheelWear;
+        std::array<float, NUM_TONEWHEELS> wearPhases {}; // where each worn wheel is in its turn
+        float ageNow = 0.0f;
+        Wander motor { 1954u };
 
         // Continuous tonewheel gains for zero-click smooth block interpolation
         std::array<float, NUM_TONEWHEELS> wheelCurrentGains;

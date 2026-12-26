@@ -3,6 +3,7 @@
 #include <iostream>
 #include "../Source/PluginProcessor.h"
 #include "../Source/UI/NeoOrganEditor.h"
+#include "../Source/UI/PresetBox.h"
 
 int main(int argc, char* argv[])
 {
@@ -29,7 +30,8 @@ int main(int argc, char* argv[])
     const int width = 1260;
     const int height = 780;
     neoEditor->setVisible(true);
-    neoEditor->setBounds(0, 0, width, height);
+    neoEditor->setBounds(-4000, 0, width, height);
+    neoEditor->addToDesktop(juce::ComponentPeer::windowIgnoresMouseClicks | juce::ComponentPeer::windowIsTemporary); // the drawbars only follow while the window shows
 
     // Pump message queue to ensure components are positioned and updated
     for (int i = 0; i < 20; ++i)
@@ -46,7 +48,7 @@ int main(int argc, char* argv[])
     }
 
     auto captureShot = [&](const juce::String& filename) {
-        for (int i = 0; i < 10; ++i)
+        for (int i = 0; i < 40; ++i)
             juce::MessageManager::getInstance()->runDispatchLoopUntil(10);
 
         auto img = neoEditor->createComponentSnapshot(neoEditor->getLocalBounds(), false, 1.0f);
@@ -65,43 +67,36 @@ int main(int argc, char* argv[])
         std::cout << "  - Generated: " << outFile.getFullPathName() << " (" << outFile.getSize() << " bytes)" << std::endl;
     };
 
-    auto setModel = [&](int modelIndex) {
-        if (auto* param = processor.getAPVTS().getParameter(NeoOrganParams::model))
-        {
-            param->setValueNotifyingHost(param->convertTo0to1(static_cast<float>(modelIndex)));
-        }
-        neoEditor->parameterChanged(NeoOrganParams::model, static_cast<float>(modelIndex));
+    auto load = [&](const juce::String& name, int page) {
+        auto& presets = processor.getPresetManager();
+        for (int i = 0; i < presets.getNumPresets(); ++i)
+            if (presets.getPreset(i).name == name) presets.loadPreset(i);
+        neoEditor->setActiveUpperPage(page);
         neoEditor->repaint();
     };
 
-    // 1. Hammond B3 - Harmonic Contour Page
-    setModel(NeoOrganParams::ModelHammond);
-    neoEditor->setActiveUpperPage(0);
+    load("First Three Out", 0);
     captureShot("neoorgan_hammond_contour.png");
-
-    // 2. Hammond B3 - 16-LFO Matrix Page
-    neoEditor->setActiveUpperPage(1);
+    load("Partial Sequencer", 1);
     captureShot("neoorgan_hammond_lfo.png");
-
-    // 3. Vox Continental
-    setModel(NeoOrganParams::ModelVox);
-    neoEditor->setActiveUpperPage(0);
+    load("Garage Reeds", 0);
     captureShot("neoorgan_vox.png");
-
-    // 4. Farfisa Compact
-    setModel(NeoOrganParams::ModelFarfisa);
-    neoEditor->setActiveUpperPage(0);
+    load("Repeat Offender", 0);
     captureShot("neoorgan_farfisa.png");
-
-    // 5. French Barrel Organ
-    setModel(NeoOrganParams::ModelBarrel);
-    neoEditor->setActiveUpperPage(0);
+    load("Corner Barrel", 0);
     captureShot("neoorgan_barrel.png");
-
-    // 6. Neo Spectral Additive Synth
-    setModel(NeoOrganParams::ModelNeoSpectral);
-    neoEditor->setActiveUpperPage(0);
+    load("Slow Vowels", 0);
     captureShot("neoorgan_spectral.png");
+
+    // The preset browser
+    std::function<PresetBox*(juce::Component&)> findBox = [&](juce::Component& c) -> PresetBox* {
+        if (auto* box = dynamic_cast<PresetBox*>(&c)) return box;
+        for (auto* child : c.getChildren())
+            if (auto* box = findBox(*child)) return box;
+        return nullptr;
+    };
+    if (auto* box = findBox(*neoEditor)) box->showPopup();
+    captureShot("neoorgan_presets.png");
 
     std::cout << "All screenshots generated successfully in docs/screenshots!" << std::endl;
     return 0;

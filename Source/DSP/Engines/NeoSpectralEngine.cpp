@@ -21,8 +21,6 @@ namespace NeoOrganDSP
 
     void NeoSpectralEngine::reset()
     {
-        for (int i = 0; i < 128; ++i)
-
         for (auto& v : voices)
         {
             v.isDown = false;
@@ -30,11 +28,13 @@ namespace NeoOrganDSP
             v.targetGain = 0.0f;
             v.envValue = 0.0f;
             v.harmonicPhases.fill(0.0f);
+            v.bellPhases.fill(0.0f);
             v.filterL.reset();
             v.filterR.reset();
         }
         activeNoteCount = 0;
         lfoPhase = 0.0f;
+        cutoffNow = -1.0f;
         currentHarmonicGains.fill(0.0f);
     }
 
@@ -84,20 +84,49 @@ namespace NeoOrganDSP
         return voices[midiNote].isDown || voices[midiNote].currentGain > 0.001f;
     }
 
-    float NeoSpectralEngine::computeMorphedHarmonic(float phase, float morph, int harmonicIdx)
+    // Rounds off a jump of 2 at phase 0, over one sample on either side of it
+    static inline float roundJump(float phase, float increment) noexcept
+    {
+        if (phase < increment)
+        {
+            const float t = phase / increment;
+            return t + t - t * t - 1.0f;
+        }
+        if (phase > TWO_PI - increment)
+        {
+            const float t = (phase - TWO_PI) / increment;
+            return t * t + t + t + 1.0f;
+        }
+        return 0.0f;
+    }
+
+    float NeoSpectralEngine::computeMorphedHarmonic(float phase, float increment, float bellPhase, float morph, int harmonicIdx) noexcept
     {
         // Five waveforms, crossfaded in pairs; only the two either side of the morph position are
         // evaluated. 0: pure sine, 1: pipe organ, 2: saw/square, 3: metallic FM bell, 4: vocal formant.
-        const auto shape = [phase, harmonicIdx](int index) noexcept
+        const auto shape = [phase, increment, bellPhase, harmonicIdx](int index) noexcept
         {
             switch (index)
             {
                 case 0:  return std::sin(phase);
                 case 1:  return fastTanh(std::sin(phase) * 1.5f);
-                case 2:  return 0.5f * ((1.0f - (phase / PI)) + ((phase < PI) ? 0.8f : -0.8f));
-                case 3:  return std::sin(phase + std::sin(phase * 1.4142f) * 1.8f);
-                default: return std::sin(phase * (1.0f + static_cast<float>(harmonicIdx) * 0.3f))
-                                * (0.5f + 0.5f * std::cos(phase));
+                case 2:
+                {
+                    const float half = phase < PI ? phase + PI : phase - PI;
+                    return 0.5f * ((1.0f - (phase / PI)) + ((phase < PI) ? 0.8f : -0.8f)
+                                   + 1.8f * roundJump(phase, increment) - 0.8f * roundJump(half, increment));
+                }
+                case 3:
+                {
+                    const float strike = std::sin(bellPhase);
+                    return 0.88f * std::sin(phase + strike * 1.8f) + 0.30f * std::sin(3.0f * phase + strike * 2.6f);
+                }
+                // The window closes at the end of each cycle, where the formant starts again
+                default:
+                {
+                    const float ratio = 1.0f + static_cast<float>(harmonicIdx) * 0.3f, window = 0.5f - 0.5f * std::cos(phase);
+                    return window * (0.80f * std::sin(phase * ratio) + 0.42f * std::sin(phase * (ratio + 2.5f)) + 0.28f * std::sin(phase * (ratio + 5.7f)));
+                }
             }
         };
 
@@ -162,6 +191,19 @@ namespace NeoOrganDSP
         float velSens = params.velocitySens->load();
 
         const float invSampleRate = 1.0f / static_cast<float>(currentSampleRate);
+        // The LFO moves the cutoff, the morph or both
+        const int destination = static_cast<int>(params.neoLfoTarget->load());
+        const float cutoffDepth = destination == NeoOrganParams::LfoToMorph ? 0.0f : lfoDepth, morphDepth = destination == NeoOrganParams::LfoToCutoff ? 0.0f : lfoDepth;
+        if (cutoffNow < 0.0f)
+        {
+            cutoffNow = std::log2(baseCutoff);
+            morphNow = morph;
+            lfoToCutoff = cutoffDepth;
+            lfoToMorph = morphDepth;
+        }
+        const float wantedCutoff = std::log2(baseCutoff);
+        const float follow = 1.0f - std::exp(-1.0f / (static_cast<float>(currentSampleRate) * 0.008f));
+
         const float lfoPhaseInc = TWO_PI * lfoRate * invSampleRate;
         const float gainSmooth = 1.0f - std::exp(-1.0f / (static_cast<float>(currentSampleRate) * 0.005f));
         const float envDecay = std::exp(-1.0f / (static_cast<float>(currentSampleRate) * 0.45f)); // Filter env decay ~450ms
@@ -184,7 +226,7 @@ namespace NeoOrganDSP
             harmGainR[h] = std::sin((pan + 1.0f) * 0.25f * PI);
         }
         const float nyquistLimit = static_cast<float>(currentSampleRate * 0.48);
-        const bool filterMoves = std::abs(filterEnvAmt) > 0.0001f || lfoDepth > 0.0001f;
+        const bool filterMoves = std::abs(filterEnvAmt) > 0.0001f || cutoffDepth > 0.0001f || lfoToCutoff > 0.0001f || std::abs(wantedCutoff - cutoffNow) > 0.0005f;
 
         for (int s = 0; s < numSamples; ++s)
         {
@@ -192,6 +234,11 @@ namespace NeoOrganDSP
             lfoPhase += lfoPhaseInc;
             if (lfoPhase >= TWO_PI) lfoPhase -= TWO_PI;
             float lfoVal = std::sin(lfoPhase);
+            cutoffNow += (wantedCutoff - cutoffNow) * follow;
+            morphNow += (morph - morphNow) * follow;
+            lfoToCutoff += (cutoffDepth - lfoToCutoff) * follow;
+            lfoToMorph += (morphDepth - lfoToMorph) * follow;
+            const float shapeNow = morphNow + 2.0f * lfoToMorph * lfoVal;
 
             float accL = 0.0f;
             float accR = 0.0f;
@@ -218,7 +265,7 @@ namespace NeoOrganDSP
                 // updating the coefficients every 8 samples is inaudible and saves a pow and two tans.
                 if (s == 0 || (filterMoves && (s & 7) == 0))
                 {
-                    float modCutoff = baseCutoff * std::pow(2.0f, filterEnvAmt * v.envValue * 3.0f + lfoDepth * lfoVal * 1.5f);
+                    float modCutoff = std::exp2(cutoffNow + filterEnvAmt * v.envValue * 3.0f + lfoToCutoff * lfoVal * 1.5f);
                     modCutoff = std::clamp(modCutoff, 20.0f, static_cast<float>(currentSampleRate * 0.45f));
                     v.filterL.setParameters(modCutoff, resonance, static_cast<float>(currentSampleRate));
                     v.filterR.g = v.filterL.g;
@@ -241,7 +288,10 @@ namespace NeoOrganDSP
                     v.harmonicPhases[h] += phInc;
                     if (v.harmonicPhases[h] >= TWO_PI) v.harmonicPhases[h] -= TWO_PI;
 
-                    float rawHarm = computeMorphedHarmonic(v.harmonicPhases[h], morph, h);
+                    v.bellPhases[h] += phInc * 1.4142f;
+                    if (v.bellPhases[h] >= TWO_PI) v.bellPhases[h] -= TWO_PI;
+
+                    float rawHarm = computeMorphedHarmonic(v.harmonicPhases[h], phInc, v.bellPhases[h], shapeNow, h);
 
                     voiceSumL += rawHarm * g * harmGainL[h];
                     voiceSumR += rawHarm * g * harmGainR[h];

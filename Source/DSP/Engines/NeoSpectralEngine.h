@@ -11,7 +11,7 @@ namespace NeoOrganDSP
     class NeoSpectralEngine : public OrganEngine
     {
     public:
-        /** Where the filter's LFO is, -1 to 1, for the window */
+        /** Where the LFO is, -1 to 1, for the window */
         float getLfoValue() const noexcept { return std::sin(lfoPhase); }
         NeoSpectralEngine();
         ~NeoSpectralEngine() override = default;
@@ -50,6 +50,8 @@ namespace NeoOrganDSP
 
             // 16 harmonic phases
             std::array<float, 16> harmonicPhases;
+            // The bell's second oscillator, which is not in tune with the first and so needs a phase of its own
+            std::array<float, 16> bellPhases {};
 
             StateVariableFilter filterL;
             StateVariableFilter filterR;
@@ -61,7 +63,10 @@ namespace NeoOrganDSP
         // LFO
         float lfoPhase = 0.0f;
 
-        // Waveform shape calculator based on spectral morph index (0 to 4)
-        static float computeMorphedHarmonic(float phase, float morph, int harmonicIdx);
+        // Followed smoothly, so that a turn of a knob makes no steps
+        float cutoffNow = -1.0f, morphNow = 0.0f, lfoToCutoff = 0.0f, lfoToMorph = 0.0f;
+
+        /** The spectral morph's waveform, 0 to 4. No waveform may jump between two samples: that is heard as a click. */
+        static float computeMorphedHarmonic(float phase, float increment, float bellPhase, float morph, int harmonicIdx) noexcept;
     };
 }

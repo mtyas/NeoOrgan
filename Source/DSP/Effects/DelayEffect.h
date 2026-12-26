@@ -38,8 +38,10 @@ namespace NeoOrganDSP
             std::fill(bufferL.begin(), bufferL.end(), 0.0f);
             std::fill(bufferR.begin(), bufferR.end(), 0.0f);
             writePos = 0;
+            filled = 0;
+            mixNow = 0.0f;
             delayTimeSamples = targetDelaySamples;
-            flutterPhase = 0.0f;
+            flutterPhase = flutterPhase2 = 0.0f;
             lpfL.reset();
             lpfR.reset();
         }
@@ -69,11 +71,20 @@ namespace NeoOrganDSP
 
         void process(const float* inL, const float* inR, float* outL, float* outR, int numSamples)
         {
-            if (mix <= 0.001f && inL == outL && inR == outR)
+            const float wantedMix = mix <= 0.001f ? 0.0f : mix;
+            if (wantedMix == 0.0f && mixNow == 0.0f)
             {
                 delayTimeSamples = targetDelaySamples;
+                feedbackNow = feedback;
+                lpfL.reset();
+                lpfR.reset();
+                filled = 0; // what is on the tape now must not come back when the delay is turned up again
+                if (inL != outL) std::copy(inL, inL + numSamples, outL);
+                if (inR != outR) std::copy(inR, inR + numSamples, outR);
                 return;
             }
+            const float mixStep = (wantedMix - mixNow) / static_cast<float>(numSamples);
+            const float feedbackStep = (feedback - feedbackNow) / static_cast<float>(numSamples);
 
             // Glide to a new delay time (~60 ms) like a tape machine instead of jumping and clicking
             const float glide = 1.0f - std::exp(-1.0f / (static_cast<float>(currentSampleRate) * 0.06f));
@@ -83,6 +94,8 @@ namespace NeoOrganDSP
 
             for (int i = 0; i < numSamples; ++i)
             {
+                mixNow += mixStep;
+                feedbackNow += feedbackStep;
                 delayTimeSamples += (targetDelaySamples - delayTimeSamples) * glide;
                 if (std::abs(targetDelaySamples - delayTimeSamples) < 0.01f) delayTimeSamples = targetDelaySamples;
 
@@ -94,7 +107,9 @@ namespace NeoOrganDSP
                     // Subtle pitch wow & flutter modulation
                     flutterPhase += flutterInc;
                     if (flutterPhase >= 2.0f * PI) flutterPhase -= 2.0f * PI;
-                    float flutter = (std::sin(flutterPhase) + 0.4f * std::sin(flutterPhase * 2.7f)) * (currentSampleRate * 0.0006f);
+                    flutterPhase2 += flutterInc * 2.7f; // not a multiple of the first, which would jump at each turn
+                    if (flutterPhase2 >= 2.0f * PI) flutterPhase2 -= 2.0f * PI;
+                    float flutter = (std::sin(flutterPhase) + 0.4f * std::sin(flutterPhase2)) * (currentSampleRate * 0.0006f);
                     timeL += flutter;
                     timeR += flutter * 1.15f;
                 }
@@ -122,34 +137,37 @@ namespace NeoOrganDSP
                 {
                     filteredL = softLimit(filteredL * 1.25f);
                     filteredR = softLimit(filteredR * 1.25f);
-                    bufferL[writePos] = inL[i] + filteredR * (feedback * 0.95f);
-                    bufferR[writePos] = inR[i] + filteredL * (feedback * 0.95f);
+                    bufferL[writePos] = inL[i] + filteredR * (feedbackNow * 0.95f);
+                    bufferR[writePos] = inR[i] + filteredL * (feedbackNow * 0.95f);
                 }
                 else if (currentMode == PingPong)
                 {
                     // True alternating cross-ping-pong: L delay feeds R feedback, R feeds L
-                    bufferL[writePos] = inL[i] + filteredR * feedback;
-                    bufferR[writePos] = filteredL * feedback; // R delayed by cross-feed
+                    bufferL[writePos] = inL[i] + filteredR * feedbackNow;
+                    bufferR[writePos] = filteredL * feedbackNow; // R delayed by cross-feed
                 }
                 else if (currentMode == AnalogBBD)
                 {
                     // Warm analog saturation
                     filteredL = fastTanh(filteredL * 1.35f);
                     filteredR = fastTanh(filteredR * 1.35f);
-                    bufferL[writePos] = inL[i] + filteredL * feedback;
-                    bufferR[writePos] = inR[i] + filteredR * feedback;
+                    bufferL[writePos] = inL[i] + filteredL * feedbackNow;
+                    bufferR[writePos] = inR[i] + filteredR * feedbackNow;
                 }
                 else // DigitalStereo
                 {
-                    bufferL[writePos] = inL[i] + filteredL * feedback;
-                    bufferR[writePos] = inR[i] + filteredR * feedback;
+                    bufferL[writePos] = inL[i] + filteredL * feedbackNow;
+                    bufferR[writePos] = inR[i] + filteredR * feedbackNow;
                 }
 
-                outL[i] = inL[i] * (1.0f - mix) + filteredL * mix;
-                outR[i] = inR[i] * (1.0f - mix) + filteredR * mix;
+                outL[i] = inL[i] * (1.0f - mixNow) + filteredL * mixNow;
+                outR[i] = inR[i] * (1.0f - mixNow) + filteredR * mixNow;
 
                 writePos = (writePos + 1) % MAX_DELAY_SAMPLES;
+                filled = std::min(filled + 1, MAX_DELAY_SAMPLES);
             }
+            mixNow = wantedMix;
+            feedbackNow = feedback;
         }
 
     private:
@@ -165,8 +183,9 @@ namespace NeoOrganDSP
         float targetDelaySamples = 14112.0f;
         float feedback = 0.35f;
         float tone = 0.7f;
-        float mix = 0.0f;
-        float flutterPhase = 0.0f;
+        float mix = 0.0f, mixNow = 0.0f, feedbackNow = 0.35f;
+        int filled = 0;
+        float flutterPhase = 0.0f, flutterPhase2 = 0.0f;
 
         OnePoleLPF lpfL;
         OnePoleLPF lpfR;
@@ -177,6 +196,7 @@ namespace NeoOrganDSP
             // large has only a few bits left for the fraction, which adds audible grit
             delay = std::max(delay, 1.0f);
             const int whole = static_cast<int>(delay);
+            if (whole + 1 >= filled) return 0.0f;
             const float frac = delay - static_cast<float>(whole);
             int idx0 = writePos - whole;
             if (idx0 < 0) idx0 += MAX_DELAY_SAMPLES;

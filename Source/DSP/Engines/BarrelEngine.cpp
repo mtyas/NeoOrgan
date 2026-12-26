@@ -49,7 +49,9 @@ namespace NeoOrganDSP
         }
         activeNoteCount = 0;
         crankPhase = 0.0f;
-        bellowsPressure = 1.0f;
+        crankStrength = 1.0f;
+        windIsUp = false;
+        flueNow = -1.0f;
         tremulantPhase = 0.0f;
         trackerKnockLPF.reset();
         currentHarmonicGains.fill(0.0f);
@@ -113,7 +115,6 @@ namespace NeoOrganDSP
             p.releaseKnockSamples = 0.0f;
         }
         activeNoteCount = 0;
-        bellowsPressure = 1.0f;
     }
 
     bool BarrelEngine::isNoteActive(int midiNote) const
@@ -165,40 +166,72 @@ namespace NeoOrganDSP
         float velSens = params.velocitySens->load();
 
         const float invSampleRate = 1.0f / static_cast<float>(currentSampleRate);
-        const float crankInc = TWO_PI * crankSpeed * invSampleRate;
-        const float tremulantInc = TWO_PI * 5.0f * invSampleRate; // Sweet French tremulant ~5.0 Hz
         const float gainSmooth = 1.0f - std::exp(-1.0f / (static_cast<float>(currentSampleRate) * (church ? 0.030f : (harmonium ? 0.045f : 0.012f)))); // pipes and reeds take a moment to speak
 
-        // Target bellows air sag based on active voice count: each open pipe draws wind from reservoir
-        float targetPressure = 1.0f - std::min(static_cast<float>(activeNoteCount) * (church ? 0.012f : 0.035f) * bellowsSagAmount, 0.20f);
-        // (~0.7 s time constant, whatever the block size)
-        bellowsPressure += (targetPressure - bellowsPressure)
-                         * (1.0f - std::exp(-static_cast<float>(numSamples) / (static_cast<float>(currentSampleRate) * 0.71f)));
+        // How much wind the pipes take: a low pipe drinks more than a high one
+        float draw = 0.0f;
+        for (int note = 24; note <= 108; ++note)
+            if (pipes[static_cast<size_t>(note)].isDown)
+                draw += std::clamp(1.0f + static_cast<float>(60 - note) / 40.0f, 0.4f, 2.0f);
+
+        // The crank (feet on a harmonium, a blower in the church) feeds the reservoir. Turned slowly it can't keep up.
+        const float feed = crankSpeed / 1.8f;
+        const float thirst = draw * (church ? 0.022f : (harmonium ? 0.042f : 0.050f)) * bellowsSagAmount * std::pow(feed, -0.6f);
+        const float wantedPressure = std::clamp(1.0f + 0.10f * (feed - 1.0f) - thirst, 0.42f, 1.15f);
+        const float spring = TWO_PI * (church ? 0.9f : 1.5f), friction = church ? 0.35f : 0.42f;
+        if (!windIsUp)
+        {
+            windIsUp = true;
+            bellowsPressure = wantedPressure;
+            bellowsSpeed = 0.0f;
+        }
+        // A slow turn lets the wind drop between the strokes; a fast one runs smoothly
+        const float strokeDepth = church ? 0.0f : (harmonium ? 0.050f : 0.042f) * std::pow(1.0f / feed, 0.9f) * (0.55f + 1.1f * bellowsSagAmount);
+        const float blockSeconds = static_cast<float>(numSamples) * invSampleRate;
+        const float crankInc = TWO_PI * crankSpeed * invSampleRate * (1.0f + 0.10f * hand.step(blockSeconds, 0.6f));
+
+        const float tremulantInc = TWO_PI * 5.0f * invSampleRate * (1.0f + 0.22f * shakePace.step(blockSeconds, 0.5f));
+        if (flueNow < 0.0f) { flueNow = flueLevel; reedNow = reedLevel; }
+        const float flueStep = (flueLevel - flueNow) / static_cast<float>(numSamples), reedStep = (reedLevel - reedNow) / static_cast<float>(numSamples);
+
+        const float airBefore = shakeAir.get(), depthBefore = shakeDepth.get();
+        const float airStep = (shakeAir.step(blockSeconds, 0.09f) - airBefore) / static_cast<float>(numSamples);
+        const float depthStep = (shakeDepth.step(blockSeconds, 0.35f) - depthBefore) / static_cast<float>(numSamples);
 
         for (int s = 0; s < numSamples; ++s)
         {
-            // Hand crank cadence: organic ~1.8 Hz push-pull cycle of the twin feeder bellows
-            crankPhase += crankInc;
-            if (crankPhase >= TWO_PI) crankPhase -= TWO_PI;
-            float crankMod = 1.0f + 0.025f * std::sin(crankPhase) + 0.012f * std::sin(2.0f * crankPhase);
-            if (church) crankMod = 1.0f; // the blower's wind is steady
-            else if (harmonium) crankMod = 1.0f + 0.045f * std::sin(crankPhase); // feet on the bellows
+            bellowsSpeed += (spring * spring * (wantedPressure - bellowsPressure) - 2.0f * friction * spring * bellowsSpeed) * invSampleRate;
+            bellowsPressure += bellowsSpeed * invSampleRate;
 
-            // Tremulant modulation (gentle air pressure throb)
-            float tremMod = 1.0f;
-            float tremPitchMod = 1.0f;
+            // Two feeder bellows, one push after the other, and no two turns alike
+            crankPhase += crankInc;
+            if (crankPhase >= TWO_PI)
+            {
+                crankPhase -= TWO_PI;
+                crankStrength = 1.0f + 0.35f * hand.random();
+            }
+            const float push = std::sin(crankPhase);
+            const float stroke = strokeDepth * (push * crankStrength + 0.45f * std::sin(2.0f * crankPhase + 0.7f));
+
+            float shakeSin = 0.0f, shakeCos = 0.0f, shakeAll = 0.0f, shakeAmount = 0.0f;
             if (tremulant > 0.005f)
             {
                 tremulantPhase += tremulantInc;
                 if (tremulantPhase >= TWO_PI) tremulantPhase -= TWO_PI;
-                float tremSine = std::sin(tremulantPhase);
-                tremMod = 1.0f + tremSine * (tremulant * 0.15f);
-                tremPitchMod = 1.0f + tremSine * (tremulant * 0.006f); // Slight nostalgic pitch vibrato
+                const float along = static_cast<float>(s);
+                shakeAmount = tremulant * (1.0f + 0.55f * (depthBefore + depthStep * along));
+                shakeSin = std::sin(tremulantPhase);
+                shakeCos = std::cos(tremulantPhase);
+                shakeAll = 0.45f * shakeSin * shakeCos + 0.8f * (airBefore + airStep * along);
             }
 
-            // Effective air pressure and pitch sag factor
-            float currentAir = bellowsPressure * crankMod * tremMod;
-            float pitchSag = (1.0f - (1.0f - bellowsPressure) * 0.012f) * tremPitchMod;
+            const float wind = std::max(0.3f, bellowsPressure + stroke);
+            const float currentAir = wind * std::sqrt(wind);
+            const float pitchSag = 1.0f + (wind - 1.0f) * 0.050f; // flat when the wind is low
+            const float overtones = std::clamp(1.0f + 1.8f * (wind - 1.0f), 0.15f, 1.4f); // and dull
+
+            flueNow += flueStep;
+            reedNow += reedStep;
 
             float pipeAccL = 0.0f;
             float pipeAccR = 0.0f;
@@ -218,7 +251,15 @@ namespace NeoOrganDSP
                     effectiveGain *= ((1.0f - velSens) + velSens * p.velocity);
                 }
 
-                float baseFreq = noteHz[note] * noteBend[note] * tuningRatio * pitchSag;
+                // The shaken wind reaches each pipe a little later or stronger than its neighbour
+                float shake = 0.0f;
+                if (shakeAmount > 0.0f)
+                {
+                    const float lag = 0.13f * static_cast<float>((note * 7) % 6), share = 0.8f + 0.08f * static_cast<float>((note * 5) % 6);
+                    shake = shakeAmount * share * (shakeSin * (1.0f - 0.5f * lag * lag) - shakeCos * lag + shakeAll);
+                    effectiveGain *= 1.0f + 0.16f * shake;
+                }
+                float baseFreq = noteHz[note] * noteBend[note] * tuningRatio * pitchSag * (1.0f + 0.0062f * shake);
 
                 float pipeSignal = 0.0f;
                 for (int h = 0; h < 16; ++h)
@@ -238,9 +279,9 @@ namespace NeoOrganDSP
                     float flueFund = std::sin(ph);
                     float flue3rd  = std::sin(3.0f * ph) * 0.28f;
                     float flue5th  = std::sin(5.0f * ph) * 0.08f;
-                    float woodenPipe = (flueFund + flue3rd + flue5th);
+                    float woodenPipe = flueFund + (flue3rd + flue5th) * overtones;
                     if (church) // open metal pipes have every overtone
-                        woodenPipe = flueFund + 0.30f * std::sin(2.0f * ph) + 0.12f * std::sin(3.0f * ph) + 0.05f * std::sin(4.0f * ph);
+                        woodenPipe = flueFund + (0.30f * std::sin(2.0f * ph) + 0.12f * std::sin(3.0f * ph) + 0.05f * std::sin(4.0f * ph)) * overtones;
                     else if (harmonium)
                     {
                         // Two sets of free reeds, one a little sharp, beat slowly against each other
@@ -259,7 +300,7 @@ namespace NeoOrganDSP
                     p.reedResonator.process(reedPulse, rLp, rHp, rBp, rNotch);
                     float brassReed = (reedPulse * 0.3f) + (rBp * 0.7f);
 
-                    float combinedRank = (woodenPipe * flueLevel) + (brassReed * reedLevel * 0.55f);
+                    float combinedRank = (woodenPipe * flueNow) + (brassReed * reedNow * 0.55f);
                     pipeSignal += combinedRank * g;
                 }
 

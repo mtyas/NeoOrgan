@@ -231,8 +231,8 @@ struct ManualTests
             render(*s, 0.1);
             const auto c = render(*s, 0.6);
             const float swell = tone(c, hzOf(67)) / kept;
-            // The barrel organ's wind swells a little by itself
-            check(bent > old * 8.0f && kept > old * 8.0f && swell > 1.8f && swell < 2.2f && std::abs(tone(c, hzOf(62)) / bent - 1.0f) < 0.15f,
+            // The barrel organ's wind swells and sinks by itself
+            check(bent > old * 8.0f && kept > old * 8.0f && swell > (model == 3 ? 1.5f : 1.95f) && swell < (model == 3 ? 2.6f : 2.05f) && std::abs(tone(c, hzOf(62)) / bent - 1.0f) < (model == 3 ? 0.3f : 0.05f),
                   "MPE bends and swells one key on organ " + juce::String(model + 1), "swell " + juce::String(swell, 2));
         }
 

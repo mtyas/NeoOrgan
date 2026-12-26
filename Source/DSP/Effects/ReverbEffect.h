@@ -7,6 +7,7 @@
 #include <cmath>
 #include <algorithm>
 #include "../../Common/AudioBufferUtils.h"
+#include "PlateTank.h"
 
 namespace NeoOrganDSP
 {
@@ -30,6 +31,9 @@ namespace NeoOrganDSP
             currentSampleRate = (sampleRate > 0.0) ? sampleRate : 44100.0;
             float sr = static_cast<float>(currentSampleRate);
             float scale = sr / 44100.0f;
+
+            fadeStep = 1.0f / (sr * 0.05f);
+            smoothing = 1.0f - std::exp(-1.0f / (sr * 0.03f));
 
             // 1. Cathedral Buffers (Untouched)
             preDelayBufferL.assign(static_cast<size_t>(sr * 0.15f), 0.0f);
@@ -75,41 +79,9 @@ namespace NeoOrganDSP
             springHpIn.reset();
             const int tank = springTank;
             springTank = -1; // sets the filters for this sample rate
-            setSpringTank(tank);
+            applySpringTank(tank);
 
-            // 3. Church Plate Buffers (Multi-Allpass In-Loop Diffusion - Zero Repeating Delay)
-            static const int plateInputDelays[4] = { 142, 107, 379, 277 };
-            for (int i = 0; i < 4; ++i)
-            {
-                int d = std::max(4, static_cast<int>(std::round(plateInputDelays[i] * scale)));
-                plateInputApBuffers[i].assign(d, 0.0f);
-                plateInputApIndices[i] = 0;
-            }
-
-            int pApLenA1 = std::max(4, static_cast<int>(std::round(317 * scale)));
-            int pApLenA2 = std::max(4, static_cast<int>(std::round(520 * scale)));
-            plateApBufA1.assign(pApLenA1, 0.0f);
-            plateApBufA2.assign(pApLenA2, 0.0f);
-            plateApIdxA1 = plateApIdxA2 = 0;
-
-            plateDelayBufA1.assign(static_cast<size_t>(sr * 0.12f), 0.0f);
-            plateDelayBufA2.assign(static_cast<size_t>(sr * 0.12f), 0.0f);
-            plateWriteA1 = plateWriteA2 = 0;
-
-            int pApLenB1 = std::max(4, static_cast<int>(std::round(384 * scale)));
-            int pApLenB2 = std::max(4, static_cast<int>(std::round(595 * scale)));
-            plateApBufB1.assign(pApLenB1, 0.0f);
-            plateApBufB2.assign(pApLenB2, 0.0f);
-            plateApIdxB1 = plateApIdxB2 = 0;
-
-            plateDelayBufB1.assign(static_cast<size_t>(sr * 0.12f), 0.0f);
-            plateDelayBufB2.assign(static_cast<size_t>(sr * 0.12f), 0.0f);
-            plateWriteB1 = plateWriteB2 = 0;
-
-            plateDampStoreA = plateDampStoreB = 0.0f;
-            plateHpA.reset();
-            plateHpB.reset();
-            plateLfoPhase = 0.0f;
+            plate.prepare(sr);
 
             // 4. Ambient Cloud Buffers
             static const int cloudInputDelays[4] = { 211, 337, 499, 709 };
@@ -151,6 +123,15 @@ namespace NeoOrganDSP
 
         void reset()
         {
+            clear();
+            isIdle = true;
+            hasStarted = false;
+            mixNow = 0.0f;
+        }
+
+    private:
+        void clear()
+        {
             std::fill(preDelayBufferL.begin(), preDelayBufferL.end(), 0.0f);
             std::fill(preDelayBufferR.begin(), preDelayBufferR.end(), 0.0f);
             preDelayWrite = 0;
@@ -171,28 +152,13 @@ namespace NeoOrganDSP
             std::fill(springTankBuf4.begin(), springTankBuf4.end(), 0.0f);
             springWrite1 = springWrite2 = springWrite3 = springWrite4 = 0;
             springDamp1 = springDamp2 = springDamp3 = springDamp4 = 0.0f;
-            springLfoPhase = 0.0f;
+            springLfoPhase = springLfoPhase2 = 0.0f;
             springHpIn.reset();
             springLpfIn.reset();
             springCoilsL.fill({});
             springCoilsR.fill({});
 
-            for (auto& b : plateInputApBuffers) std::fill(b.begin(), b.end(), 0.0f);
-            std::fill(plateInputApIndices.begin(), plateInputApIndices.end(), 0);
-            std::fill(plateApBufA1.begin(), plateApBufA1.end(), 0.0f);
-            std::fill(plateApBufA2.begin(), plateApBufA2.end(), 0.0f);
-            std::fill(plateApBufB1.begin(), plateApBufB1.end(), 0.0f);
-            std::fill(plateApBufB2.begin(), plateApBufB2.end(), 0.0f);
-            plateApIdxA1 = plateApIdxA2 = plateApIdxB1 = plateApIdxB2 = 0;
-            std::fill(plateDelayBufA1.begin(), plateDelayBufA1.end(), 0.0f);
-            std::fill(plateDelayBufA2.begin(), plateDelayBufA2.end(), 0.0f);
-            std::fill(plateDelayBufB1.begin(), plateDelayBufB1.end(), 0.0f);
-            std::fill(plateDelayBufB2.begin(), plateDelayBufB2.end(), 0.0f);
-            plateWriteA1 = plateWriteA2 = plateWriteB1 = plateWriteB2 = 0;
-            plateDampStoreA = plateDampStoreB = 0.0f;
-            plateHpA.reset();
-            plateHpB.reset();
-            plateLfoPhase = 0.0f;
+            plate.reset();
 
             for (auto& b : cloudInputApBuffers) std::fill(b.begin(), b.end(), 0.0f);
             std::fill(cloudInputApIndices.begin(), cloudInputApIndices.end(), 0);
@@ -210,22 +176,18 @@ namespace NeoOrganDSP
             cloudLfoPhase = 0.0f;
         }
 
+    public:
         void setMode(int modeIndex)
         {
-            currentMode = std::clamp(modeIndex, 0, 3);
+            wantedMode = std::clamp(modeIndex, 0, 3);
+            if (isIdle) changeOver();
         }
 
         /** Which spring tank: 0 is the original; see getSpringNames() */
         void setSpringTank(int tank) noexcept
         {
-            tank = std::clamp(tank, 0, 3);
-            if (tank == springTank) return;
-            springTank = tank;
-            const float hz[] = { 2300.0f, 2900.0f, 1700.0f, 3600.0f }, top[] = { 5200.0f, 4600.0f, 4000.0f, 6500.0f };
-            const auto rate = static_cast<float>(currentSampleRate);
-            springLpfIn.setCutoff(top[tank], rate);
-            springCoilFilterL.setParameters(hz[tank], 1.35f, rate);
-            springCoilFilterR.setParameters(hz[tank], 1.35f, rate);
+            wantedTank = std::clamp(tank, 0, 3);
+            if (isIdle) changeOver();
         }
 
         void setParameters(float decaySeconds, float dampingNorm, float roomSizeNorm, float mixNorm)
@@ -235,52 +197,43 @@ namespace NeoOrganDSP
             damping = std::clamp(dampingNorm, 0.0f, 1.0f);
             roomSize = std::clamp(roomSizeNorm, 0.1f, 1.0f);
 
-            float baseFeedback = 1.0f - (1.0f / (decaySec * 1.5f + 1.0f));
-
-            switch (currentMode)
-            {
-                case CathedralHall:
-                    catFeedback = std::clamp(0.72f + 0.26f * baseFeedback, 0.6f, 0.985f);
-                    catDamping = std::clamp(0.15f + damping * 0.55f, 0.05f, 0.85f);
-                    break;
-
-                case SpringTank:
-                    springFeedback = std::clamp(0.55f + 0.36f * baseFeedback, 0.45f, 0.91f);
-                    springDampingCoeff = std::clamp(0.12f + damping * 0.55f, 0.08f, 0.75f);
-                    break;
-
-                case ChurchPlate:
-                {
-                    float loopAvgDelay = 0.052f * (0.75f + 0.60f * roomSize);
-                    float targetFb = std::pow(0.001f, loopAvgDelay / std::max(0.6f, decaySec));
-                    plateFeedback = std::clamp(targetFb, 0.60f, 0.945f);
-                    plateDampingCoeff = std::clamp(0.08f + damping * 0.40f, 0.04f, 0.60f);
-                    break;
-                }
-
-                case AmbientCloud:
-                {
-                    float avgDelay = 0.14f * (0.85f + 0.85f * roomSize);
-                    float targetFb = std::pow(0.001f, (avgDelay / std::max(1.0f, decaySec)));
-                    cloudFeedback = std::clamp(targetFb, 0.75f, 0.975f);
-                    cloudDampingCoeff = std::clamp(0.04f + damping * 0.38f, 0.02f, 0.55f);
-                    shimmerAmount = std::clamp(0.20f + roomSize * 0.35f, 0.15f, 0.60f);
-                    break;
-                }
-            }
+            updateLoop();
         }
 
         void process(const float* inL, const float* inR, float* outL, float* outR, int numSamples)
         {
-            if (mix <= 0.001f)
+            const float wantedMix = mix <= 0.001f ? 0.0f : mix;
+            if (wantedMix == 0.0f && mixNow == 0.0f)
             {
+                // Nothing of what rings now may come back when the reverb is turned up again
+                if (!isIdle) { clear(); isIdle = true; }
+                hasStarted = true;
                 if (inL != outL) std::copy(inL, inL + numSamples, outL);
                 if (inR != outR) std::copy(inR, inR + numSamples, outR);
                 return;
             }
+            if (isIdle)
+            {
+                isIdle = false;
+                size = nextSize = steadySize = roomSize;
+                sizeFade = 1.0f;
+                feedbackNow = feedback;
+                dampingNow = dampingCoeff;
+                wetGain = 1.0f;
+                if (!hasStarted) mixNow = wantedMix;
+                hasStarted = true;
+            }
 
-            wetBufferL.resize(numSamples);
-            wetBufferR.resize(numSamples);
+            wetBufferL.resize(static_cast<size_t>(numSamples));
+            wetBufferR.resize(static_cast<size_t>(numSamples));
+
+            // A new room size takes over in short crossfades between the old and the new delays: no jumps, no change of pitch
+            if (sizeFade >= 1.0f && std::abs(roomSize - nextSize) > 1.0e-4f)
+            {
+                size = nextSize;
+                nextSize = roomSize;
+                sizeFade = 0.0f;
+            }
 
             switch (currentMode)
             {
@@ -290,30 +243,113 @@ namespace NeoOrganDSP
                 case AmbientCloud:  processCloud(inL, inR, wetBufferL.data(), wetBufferR.data(), numSamples);     break;
             }
 
+            // Another reverb or tank: the old one fades out first
+            const bool changing = wantedMode != currentMode || wantedTank != springTank;
+            const float gainStep = (changing ? -1.0f : 1.0f) / (static_cast<float>(currentSampleRate) * 0.012f);
+            const float mixStep = (wantedMix - mixNow) / static_cast<float>(numSamples);
             for (int i = 0; i < numSamples; ++i)
             {
-                outL[i] = inL[i] * (1.0f - mix) + wetBufferL[i] * mix;
-                outR[i] = inR[i] * (1.0f - mix) + wetBufferR[i] * mix;
+                mixNow += mixStep;
+                wetGain = std::clamp(wetGain + gainStep, 0.0f, 1.0f);
+                outL[i] = inL[i] * (1.0f - mixNow) + wetBufferL[static_cast<size_t>(i)] * mixNow * wetGain;
+                outR[i] = inR[i] * (1.0f - mixNow) + wetBufferR[static_cast<size_t>(i)] * mixNow * wetGain;
             }
+            mixNow = wantedMix;
+            if (changing && wetGain <= 0.0f) changeOver();
         }
 
     private:
         double currentSampleRate = 44100.0;
-        int currentMode = CathedralHall;
-        float mix = 0.30f;
+        int currentMode = CathedralHall, wantedMode = CathedralHall;
+        int springTank = 0, wantedTank = 0;
+        float mix = 0.30f, mixNow = 0.0f;
         float decaySec = 3.5f;
         float damping = 0.5f;
         float roomSize = 0.75f;
+        bool isIdle = true, hasStarted = false;
+        float wetGain = 1.0f;
 
-        // Cathedral params
-        float catFeedback = 0.88f;
-        float catDamping = 0.4f;
+        // Every value a knob can move is followed smoothly
+        float size = 0.75f, nextSize = 0.75f, sizeFade = 1.0f, steadySize = 0.75f;
+        float feedback = 0.85f, feedbackNow = 0.85f, dampingCoeff = 0.3f, dampingNow = 0.3f;
+        float shimmerAmount = 0.30f;
+
+        void follow() noexcept
+        {
+            sizeFade = std::min(1.0f, sizeFade + fadeStep);
+            steadySize += (roomSize - steadySize) * smoothing;
+            feedbackNow += (feedback - feedbackNow) * smoothing;
+            dampingNow += (dampingCoeff - dampingNow) * smoothing;
+        }
+        float fadeStep = 0.001f, smoothing = 0.001f;
+
+        float readBoth(const std::vector<float>& buf, size_t writePos, float delay, float nextDelay) const noexcept
+        {
+            const float next = readInterpolated(buf, writePos, nextDelay);
+            return sizeFade >= 1.0f ? next : next * sizeFade + readInterpolated(buf, writePos, delay) * (1.0f - sizeFade);
+        }
+
+        void changeOver()
+        {
+            if (currentMode == wantedMode && springTank == wantedTank) return;
+            currentMode = wantedMode;
+            if (!isIdle) clear();
+            applySpringTank(wantedTank);
+            updateLoop();
+            feedbackNow = feedback;
+            dampingNow = dampingCoeff;
+            size = nextSize = steadySize = roomSize;
+            sizeFade = 1.0f;
+            wetGain = 0.0f;
+        }
+
+        void applySpringTank(int tank) noexcept
+        {
+            if (tank == springTank) return;
+            springTank = tank;
+            const float hz[] = { 2300.0f, 2900.0f, 1700.0f, 3600.0f }, top[] = { 5200.0f, 4600.0f, 4000.0f, 6500.0f };
+            const auto rate = static_cast<float>(currentSampleRate);
+            springLpfIn.setCutoff(top[tank], rate);
+            springCoilFilterL.setParameters(hz[tank], 1.35f, rate);
+            springCoilFilterR.setParameters(hz[tank], 1.35f, rate);
+        }
+
+        void updateLoop() noexcept
+        {
+            const float baseFeedback = 1.0f - (1.0f / (decaySec * 1.5f + 1.0f));
+
+            switch (currentMode)
+            {
+                case CathedralHall:
+                    feedback = std::clamp(0.72f + 0.26f * baseFeedback, 0.6f, 0.985f);
+                    dampingCoeff = std::clamp(0.15f + damping * 0.55f, 0.05f, 0.85f);
+                    break;
+
+                case SpringTank:
+                    feedback = std::clamp(0.55f + 0.36f * baseFeedback, 0.45f, 0.91f);
+                    dampingCoeff = std::clamp(0.12f + damping * 0.55f, 0.08f, 0.75f);
+                    break;
+
+                case ChurchPlate:
+                {
+                    feedback = 1.0f / std::max(0.3f, decaySec); // the tank works its gains out from this
+                    dampingCoeff = std::clamp(0.06f + damping * 0.62f, 0.04f, 0.70f);
+                    break;
+                }
+
+                case AmbientCloud:
+                {
+                    float avgDelay = 0.14f * (0.85f + 0.85f * roomSize);
+                    float targetFb = std::pow(0.001f, (avgDelay / std::max(1.0f, decaySec)));
+                    feedback = std::clamp(targetFb, 0.75f, 0.975f);
+                    dampingCoeff = std::clamp(0.04f + damping * 0.38f, 0.02f, 0.55f);
+                    break;
+                }
+            }
+        }
 
         // Spring params
-        float springFeedback = 0.75f;
-        float springDampingCoeff = 0.35f;
-        float springLfoPhase = 0.0f;
-        int springTank = 0;
+        float springLfoPhase = 0.0f, springLfoPhase2 = 0.0f;
         // Two samples each, whatever the sample rate: a coil passes its low notes later than its high ones
         struct Coil
         {
@@ -328,16 +364,8 @@ namespace NeoOrganDSP
         };
         std::array<Coil, 12> springCoilsL {}, springCoilsR {};
 
-        // Plate params
-        float plateFeedback = 0.60f;
-        float plateDampingCoeff = 0.30f;
-        float plateLfoPhase = 0.0f;
-
         // Cloud params
-        float cloudFeedback = 0.85f;
-        float cloudDampingCoeff = 0.15f;
         float cloudLfoPhase = 0.0f;
-        float shimmerAmount = 0.30f;
 
         // Buffers
         std::vector<float> preDelayBufferL;
@@ -363,22 +391,7 @@ namespace NeoOrganDSP
         OnePoleLPF springLpfIn;
         StateVariableFilter springCoilFilterL, springCoilFilterR;
 
-        // Plate buffers (Multi-Allpass In-Loop Architecture)
-        std::array<std::vector<float>, 4> plateInputApBuffers;
-        std::array<size_t, 4> plateInputApIndices {};
-
-        std::vector<float> plateApBufA1, plateApBufA2;
-        size_t plateApIdxA1 = 0, plateApIdxA2 = 0;
-        std::vector<float> plateDelayBufA1, plateDelayBufA2;
-        size_t plateWriteA1 = 0, plateWriteA2 = 0;
-
-        std::vector<float> plateApBufB1, plateApBufB2;
-        size_t plateApIdxB1 = 0, plateApIdxB2 = 0;
-        std::vector<float> plateDelayBufB1, plateDelayBufB2;
-        size_t plateWriteB1 = 0, plateWriteB2 = 0;
-
-        float plateDampStoreA = 0.0f, plateDampStoreB = 0.0f;
-        DCBlocker plateHpA, plateHpB;
+        PlateTank plate;
 
         // Ambient Cloud buffers
         std::array<std::vector<float>, 4> cloudInputApBuffers;
@@ -431,17 +444,17 @@ namespace NeoOrganDSP
         void processCathedral(const float* inL, const float* inR, float* outL, float* outR, int numSamples)
         {
             if (preDelayBufferL.empty()) return;
-            size_t preDelayLen = static_cast<size_t>(currentSampleRate * 0.045f * (0.5f + 0.5f * roomSize));
-            preDelayLen = std::clamp(preDelayLen, size_t(1), preDelayBufferL.size() - 1);
+            const auto preDelay = [this](float room) { return std::clamp(std::floor(static_cast<float>(currentSampleRate) * 0.045f * (0.5f + 0.5f * room)), 1.0f, static_cast<float>(preDelayBufferL.size() - 1)); };
+            const float before = preDelay(size), after = preDelay(nextSize);
 
             for (int s = 0; s < numSamples; ++s)
             {
+                follow();
                 preDelayBufferL[preDelayWrite] = inL[s];
                 preDelayBufferR[preDelayWrite] = inR[s];
 
-                size_t readPos = (preDelayWrite + preDelayBufferL.size() - preDelayLen) % preDelayBufferL.size();
-                float preL = preDelayBufferL[readPos];
-                float preR = preDelayBufferR[readPos];
+                float preL = readBoth(preDelayBufferL, preDelayWrite, before, after);
+                float preR = readBoth(preDelayBufferR, preDelayWrite, before, after);
                 preDelayWrite = (preDelayWrite + 1) % preDelayBufferL.size();
 
                 float erL = preL * 0.6f + preR * 0.2f;
@@ -457,11 +470,11 @@ namespace NeoOrganDSP
                     size_t cIdx = catCombIndices[c];
 
                     float delayed = cb[cIdx];
-                    catCombFilterStore[c] = delayed * (1.0f - catDamping) + catCombFilterStore[c] * catDamping;
+                    catCombFilterStore[c] = delayed * (1.0f - dampingNow) + catCombFilterStore[c] * dampingNow;
 
                     if (std::abs(catCombFilterStore[c]) < 1e-15f) catCombFilterStore[c] = 0.0f;
 
-                    cb[cIdx] = inputMono + catCombFilterStore[c] * catFeedback;
+                    cb[cIdx] = inputMono + catCombFilterStore[c] * feedbackNow;
                     catCombIndices[c] = (cIdx + 1) % cb.size();
 
                     if (c % 2 == 0) combSumL += delayed;
@@ -497,17 +510,17 @@ namespace NeoOrganDSP
             static constexpr Tank tanks[] = { { 1.0f, 1.0f, 3.0f, 1.0f, 1.0f, 1 }, { 0.62f, 1.18f, 2.0f, 0.94f, 1.0f, 2 },
                                               { 1.5f, 1.25f, 4.0f, 1.05f, 0.95f, 3 }, { 0.45f, 1.45f, 11.0f, 1.02f, 0.9f, 4 } };
             const auto& tank = tanks[springTank];
-            const float ring = std::min(0.93f, springFeedback * tank.ringing);
+            const float sizeScale = (0.85f + 0.30f * size) * tank.length, nextScale = (0.85f + 0.30f * nextSize) * tank.length;
 
-            float sizeScale = (0.85f + 0.30f * roomSize) * tank.length;
-
-            float baseD1 = static_cast<float>(currentSampleRate * 0.0482f * sizeScale);
-            float baseD2 = static_cast<float>(currentSampleRate * 0.0674f * sizeScale);
-            float baseD3 = static_cast<float>(currentSampleRate * 0.0565f * sizeScale);
-            float baseD4 = static_cast<float>(currentSampleRate * 0.0791f * sizeScale);
+            const float d1 = static_cast<float>(currentSampleRate * 0.0482f * sizeScale), n1 = static_cast<float>(currentSampleRate * 0.0482f * nextScale);
+            const float d2 = static_cast<float>(currentSampleRate * 0.0674f * sizeScale), n2 = static_cast<float>(currentSampleRate * 0.0674f * nextScale);
+            const float d3 = static_cast<float>(currentSampleRate * 0.0565f * sizeScale), n3 = static_cast<float>(currentSampleRate * 0.0565f * nextScale);
+            const float d4 = static_cast<float>(currentSampleRate * 0.0791f * sizeScale), n4 = static_cast<float>(currentSampleRate * 0.0791f * nextScale);
 
             for (int s = 0; s < numSamples; ++s)
             {
+                follow();
+                const float ring = std::min(0.93f, feedbackNow * tank.ringing);
                 springLfoPhase += lfoInc;
                 if (springLfoPhase > juce::MathConstants<float>::twoPi)
                     springLfoPhase -= juce::MathConstants<float>::twoPi;
@@ -541,17 +554,21 @@ namespace NeoOrganDSP
                 float springInR = dispR * 0.72f + bpR * 0.28f;
 
                 float mod1 = std::sin(springLfoPhase) * tank.wobble;
-                float mod2 = std::cos(springLfoPhase * 1.18f) * tank.wobble;
+                // A turn of its own: a multiple of the first would jump each time that one starts again
+                springLfoPhase2 += lfoInc * 1.18f;
+                if (springLfoPhase2 > juce::MathConstants<float>::twoPi)
+                    springLfoPhase2 -= juce::MathConstants<float>::twoPi;
+                float mod2 = std::cos(springLfoPhase2) * tank.wobble;
 
-                float del1 = readInterpolated(springTankBuf1, springWrite1, baseD1 + mod1);
-                float del2 = readInterpolated(springTankBuf2, springWrite2, baseD2 - mod1);
-                float del3 = readInterpolated(springTankBuf3, springWrite3, baseD3 + mod2);
-                float del4 = readInterpolated(springTankBuf4, springWrite4, baseD4 - mod2);
+                float del1 = readBoth(springTankBuf1, springWrite1, d1 + mod1, n1 + mod1);
+                float del2 = readBoth(springTankBuf2, springWrite2, d2 - mod1, n2 - mod1);
+                float del3 = readBoth(springTankBuf3, springWrite3, d3 + mod2, n3 + mod2);
+                float del4 = readBoth(springTankBuf4, springWrite4, d4 - mod2, n4 - mod2);
 
-                springDamp1 = del1 * (1.0f - springDampingCoeff) + springDamp1 * springDampingCoeff;
-                springDamp2 = del2 * (1.0f - springDampingCoeff) + springDamp2 * springDampingCoeff;
-                springDamp3 = del3 * (1.0f - springDampingCoeff) + springDamp3 * springDampingCoeff;
-                springDamp4 = del4 * (1.0f - springDampingCoeff) + springDamp4 * springDampingCoeff;
+                springDamp1 = del1 * (1.0f - dampingNow) + springDamp1 * dampingNow;
+                springDamp2 = del2 * (1.0f - dampingNow) + springDamp2 * dampingNow;
+                springDamp3 = del3 * (1.0f - dampingNow) + springDamp3 * dampingNow;
+                springDamp4 = del4 * (1.0f - dampingNow) + springDamp4 * dampingNow;
 
                 float fb1 = softLimit((springDamp2 * 0.90f - springDamp3 * 0.14f) * ring);
                 float fb2 = softLimit((springDamp1 * 0.90f - springDamp4 * 0.14f) * ring);
@@ -574,88 +591,16 @@ namespace NeoOrganDSP
         }
 
         // =========================================================================
-        // 3. Church Plate (Multi-Stage In-Loop Diffusion - ZERO Repeating Delay)
+        // 3. Church Plate: see PlateTank
         // =========================================================================
         void processPlate(const float* inL, const float* inR, float* outL, float* outR, int numSamples)
         {
-            if (plateDelayBufA1.empty() || plateDelayBufB1.empty()) return;
-
-            float lfoInc = static_cast<float>(0.38 * juce::MathConstants<double>::twoPi / currentSampleRate);
-            float plateSizeScale = 0.75f + 0.60f * roomSize;
-            float baseD_A1 = static_cast<float>(currentSampleRate * 0.0215f * plateSizeScale);
-            float baseD_A2 = static_cast<float>(currentSampleRate * 0.0182f * plateSizeScale);
-            float baseD_B1 = static_cast<float>(currentSampleRate * 0.0264f * plateSizeScale);
-            float baseD_B2 = static_cast<float>(currentSampleRate * 0.0227f * plateSizeScale);
-
-            float modDepth = 2.0f + 1.5f * roomSize;
-
+            plate.setSizes(size, nextSize);
             for (int s = 0; s < numSamples; ++s)
             {
-                plateLfoPhase += lfoInc;
-                if (plateLfoPhase > juce::MathConstants<float>::twoPi)
-                    plateLfoPhase -= juce::MathConstants<float>::twoPi;
-
-                float monoIn = (inL[s] + inR[s]) * 0.5f;
-
-                // 1. 4-Stage High-Diffusion Input Network
-                float diff = monoIn;
-                for (int i = 0; i < 4; ++i)
-                {
-                    float g = (i % 2 == 0) ? 0.65f : 0.58f;
-                    diff = processAllpass(diff, plateInputApBuffers[i], plateInputApIndices[i], g);
-                }
-
-                // 2. Micro-modulation on plate delay lines (simulates steel sheet tension)
-                float modA = std::sin(plateLfoPhase) * modDepth;
-                float modB = std::cos(plateLfoPhase * 0.88f) * modDepth;
-
-                // === LOOP A PROCESSING ===
-                float delOutA1 = readInterpolated(plateDelayBufA1, plateWriteA1, baseD_A1 + modA);
-                float apOutA2 = processAllpass(delOutA1, plateApBufA2, plateApIdxA2, 0.50f);
-
-                plateDelayBufA2[plateWriteA2] = apOutA2;
-                float delOutA2 = readInterpolated(plateDelayBufA2, plateWriteA2, baseD_A2);
-
-                float hpA = plateHpA.process(delOutA2);
-                plateDampStoreA = hpA * (1.0f - plateDampingCoeff) + plateDampStoreA * plateDampingCoeff;
-
-                // === LOOP B PROCESSING ===
-                float delOutB1 = readInterpolated(plateDelayBufB1, plateWriteB1, baseD_B1 + modB);
-                float apOutB2 = processAllpass(delOutB1, plateApBufB2, plateApIdxB2, 0.50f);
-
-                plateDelayBufB2[plateWriteB2] = apOutB2;
-                float delOutB2 = readInterpolated(plateDelayBufB2, plateWriteB2, baseD_B2);
-
-                float hpB = plateHpB.process(delOutB2);
-                plateDampStoreB = hpB * (1.0f - plateDampingCoeff) + plateDampStoreB * plateDampingCoeff;
-
-                // 3. Cross-Coupling Feedback through Allpasses A1 & B1
-                // Strict loop gain ceiling (< 0.945) guaranteed mathematically immune to oscillation
-                float crossInA = plateDampStoreB * plateFeedback;
-                float crossInB = plateDampStoreA * plateFeedback;
-
-                float apInA1 = diff * 0.65f + crossInA;
-                float apOutA1 = processAllpass(apInA1, plateApBufA1, plateApIdxA1, 0.55f);
-                plateDelayBufA1[plateWriteA1] = softLimit(apOutA1);
-
-                float apInB1 = diff * 0.65f + crossInB;
-                float apOutB1 = processAllpass(apInB1, plateApBufB1, plateApIdxB1, 0.55f);
-                plateDelayBufB1[plateWriteB1] = softLimit(apOutB1);
-
-                // Advance write positions
-                plateWriteA1 = (plateWriteA1 + 1) % plateDelayBufA1.size();
-                plateWriteA2 = (plateWriteA2 + 1) % plateDelayBufA2.size();
-                plateWriteB1 = (plateWriteB1 + 1) % plateDelayBufB1.size();
-                plateWriteB2 = (plateWriteB2 + 1) % plateDelayBufB2.size();
-
-                // 4. Multi-Tap Distributed Output Extraction
-                // Tapping decorrelated intermediate delay positions with alternating phase
-                // COMPLETELY eliminates any audible repeating delay or discrete flutter!
-                float tapA_mid = readInterpolated(plateDelayBufA1, plateWriteA1, baseD_A1 * 0.48f);
-                float tapB_mid = readInterpolated(plateDelayBufB1, plateWriteB1, baseD_B1 * 0.48f);
-
-                outL[s] = (delOutA2 * 0.65f + tapA_mid * 0.50f - delOutB2 * 0.40f - tapB_mid * 0.25f);
-                outR[s] = (delOutB2 * 0.65f + tapB_mid * 0.50f - delOutA2 * 0.40f - tapA_mid * 0.25f);
+                follow();
+                if ((s & 15) == 0) plate.setDecay(1.0f / feedbackNow, steadySize);
+                plate.process(inL[s], inR[s], outL[s], outR[s], sizeFade, dampingNow);
             }
         }
 
@@ -671,7 +616,7 @@ namespace NeoOrganDSP
             float windowSamples = static_cast<float>(currentSampleRate * windowSec);
             float phasorInc = static_cast<float>(1.0 / (currentSampleRate * windowSec));
 
-            float sizeScale = 0.85f + 0.85f * roomSize;
+            const float sizeScale = 0.85f + 0.85f * size, nextScale = 0.85f + 0.85f * nextSize;
             float baseDelays[4] = {
                 static_cast<float>(currentSampleRate * 0.0884f * sizeScale),
                 static_cast<float>(currentSampleRate * 0.1192f * sizeScale),
@@ -679,10 +624,10 @@ namespace NeoOrganDSP
                 static_cast<float>(currentSampleRate * 0.1931f * sizeScale)
             };
 
-            float modDepth = 14.0f * (0.6f + 0.4f * roomSize);
-
             for (int s = 0; s < numSamples; ++s)
             {
+                follow();
+                const float modDepth = 14.0f * (0.6f + 0.4f * steadySize);
                 cloudLfoPhase += lfoInc;
                 if (cloudLfoPhase > juce::MathConstants<float>::twoPi)
                     cloudLfoPhase -= juce::MathConstants<float>::twoPi;
@@ -706,8 +651,8 @@ namespace NeoOrganDSP
                 float tankOuts[4];
                 for (int i = 0; i < 4; ++i)
                 {
-                    tankOuts[i] = readInterpolated(cloudTankBuffers[i], cloudTankWrites[i], baseDelays[i] + lfoMods[i]);
-                    cloudDampStores[i] = tankOuts[i] * (1.0f - cloudDampingCoeff) + cloudDampStores[i] * cloudDampingCoeff;
+                    tankOuts[i] = readBoth(cloudTankBuffers[i], cloudTankWrites[i], baseDelays[i] + lfoMods[i], baseDelays[i] * nextScale / sizeScale + lfoMods[i]);
+                    cloudDampStores[i] = tankOuts[i] * (1.0f - dampingNow) + cloudDampStores[i] * dampingNow;
                 }
 
                 // 3. Nested allpass diffusion inside each branch (strictly unit-gain)
@@ -742,9 +687,10 @@ namespace NeoOrganDSP
                 // 6. Strict Energy-Conserving Cross-Coupling Matrix
                 // Total loop gain is strictly invariant to shimmer amount and GUARANTEED <= 0.975
                 // Alternating halo polarity (+ - + -) cancels common-mode buildup entirely!
+                shimmerAmount = std::clamp(0.20f + steadySize * 0.35f, 0.15f, 0.60f);
                 float sFraction = std::clamp(shimmerAmount * 0.20f, 0.04f, 0.15f);
-                float tankGain = cloudFeedback * (1.0f - sFraction);
-                float haloGain = cloudFeedback * sFraction;
+                float tankGain = feedbackNow * (1.0f - sFraction);
+                float haloGain = feedbackNow * sFraction;
 
                 float fb[4];
                 fb[0] = softLimit(apOuts[3] * tankGain + diffusedHalo * haloGain);

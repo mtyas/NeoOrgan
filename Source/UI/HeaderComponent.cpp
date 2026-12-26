@@ -25,16 +25,21 @@ HeaderComponent::HeaderComponent(NeoOrganAudioProcessor& processorToUse)
             processor.getPresetManager().loadPreset(id - 1);
         }
     };
+    auto& manager = processor.getPresetManager();
+    presetComboBox.isOwn = [&manager](int id) { return id > 0 && id <= manager.getNumPresets() && !manager.getPreset(id - 1).isFactory(); };
+    presetComboBox.describe = [&manager](int id) { return id > 0 && id <= manager.getNumPresets() ? manager.getPreset(id - 1).description : juce::String(); };
+    presetComboBox.rename = [&manager](int id, const juce::String& name) { manager.renamePreset(id - 1, name); };
+    presetComboBox.remove = [&manager](int id) { manager.removePreset(id - 1); };
     addAndMakeVisible(presetComboBox);
 
     prevPresetBtn.onClick = [this]() {
-        processor.getPresetManager().selectPreviousPreset();
+        presetComboBox.step(-1);
         updatePresetList();
     };
     addAndMakeVisible(prevPresetBtn);
 
     nextPresetBtn.onClick = [this]() {
-        processor.getPresetManager().selectNextPreset();
+        presetComboBox.step(1);
         updatePresetList();
     };
     addAndMakeVisible(nextPresetBtn);
@@ -82,7 +87,7 @@ HeaderComponent::HeaderComponent(NeoOrganAudioProcessor& processorToUse)
 
     prevPresetBtn.setTooltip("Previous preset");
     nextPresetBtn.setTooltip("Next preset");
-    presetMenuBtn.setTooltip("Save, replace or find presets");
+    presetMenuBtn.setTooltip("Save this sound as a preset, or find your presets on disk");
     midiLearnBtn.setTooltip("Click this, then a control, then move a knob or slider on your MIDI controller");
     updatePresetList();
     updateUndoRedoButtons();
@@ -158,18 +163,17 @@ void HeaderComponent::showPresetMenu()
 {
     juce::PopupMenu menu;
     menu.addItem(juce::PopupMenu::Item("Save New Preset...").setAction([this]() { showSavePresetDialog(); }));
-    menu.addItem(juce::PopupMenu::Item("Overwrite Current Preset").setAction([this]() {
-        if (processor.getPresetManager().overwriteCurrentPreset())
-        {
-            juce::AlertWindow::showMessageBoxAsync(juce::AlertWindow::InfoIcon, "Preset Saved", "Preset overwritten successfully.");
-        }
+    const auto& manager = processor.getPresetManager();
+    const int current = manager.getCurrentPresetIndex();
+    const bool isOwn = current >= 0 && current < manager.getNumPresets() && !manager.getPreset(current).isFactory();
+    menu.addItem(juce::PopupMenu::Item(isOwn ? "Save Changes to \"" + manager.getCurrentPresetName() + "\"" : juce::String("Save Changes")).setEnabled(isOwn && manager.isEdited()).setAction([this]
+    {
+        processor.getPresetManager().overwriteCurrentPreset();
     }));
+    menu.addItem(juce::PopupMenu::Item("Random Preset").setAction([this] { presetComboBox.loadRandom(); updatePresetList(); }));
     menu.addSeparator();
     menu.addItem(juce::PopupMenu::Item("Open Presets Folder...").setAction([this]() {
         processor.getPresetManager().openPresetsFolderInExplorer();
-    }));
-    menu.addItem(juce::PopupMenu::Item("Restore Factory Presets").setAction([this]() {
-        processor.getPresetManager().restoreFactoryPresets();
     }));
 
     menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(&presetMenuBtn));
@@ -177,23 +181,20 @@ void HeaderComponent::showPresetMenu()
 
 void HeaderComponent::showSavePresetDialog()
 {
-    auto* aw = new juce::AlertWindow("Save Preset", "Enter a name for your preset:", juce::AlertWindow::NoIcon);
-    aw->addTextEditor("presetName", processor.getPresetManager().getCurrentPresetName() + " Copy");
-    aw->addButton("Save", 1, juce::KeyPress(juce::KeyPress::returnKey));
-    aw->addButton("Cancel", 0, juce::KeyPress(juce::KeyPress::escapeKey));
-
-    aw->enterModalState(true, juce::ModalCallbackFunction::create([this, aw](int result) {
-        if (result == 1)
-        {
-            auto name = aw->getTextEditorContents("presetName").trim();
-            if (name.isNotEmpty())
-            {
-                processor.getPresetManager().saveCurrentPreset(name, "User");
-                updatePresetList();
-            }
-        }
-        delete aw;
-    }));
+    auto& manager = processor.getPresetManager();
+    juce::StringArray categories;
+    const int current = manager.getCurrentPresetIndex();
+    for (int i = 0; i < manager.getNumPresets(); ++i)
+        if (!manager.getPreset(i).isFactory()) categories.addIfNotAlreadyThere(manager.getPreset(i).category);
+    categories.addIfNotAlreadyThere("My Presets");
+    const bool isOwn = current >= 0 && current < manager.getNumPresets() && !manager.getPreset(current).isFactory();
+    PresetBox::askToSave(*this, manager.getCurrentPresetName() + (isOwn ? "" : " 2"), categories, isOwn ? manager.getPreset(current).category : categories[0],
+                         [&manager](const juce::String& name, const juce::String& category) { return manager.exists(name, category); },
+                         [this, &manager](const juce::String& name, const juce::String& category)
+                         {
+                             manager.saveCurrentPreset(name, category);
+                             updatePresetList();
+                         });
 }
 
 void HeaderComponent::resized()
