@@ -224,6 +224,7 @@ void ModelControlsComponent::buildControlsForNeoSpectral()
     addRockerTab(NeoOrganParams::neoLfoSync, "LFO SYNC", NeoOrganLookAndFeel::getAccentCyan());
     addCombo(NeoOrganParams::neoLfoDiv, "DIVISION", NeoOrganParams::getSyncDivisionNames());
     addRotaryKnob(NeoOrganParams::neoLfoDepth, "LFO DEPTH");
+    addCombo(NeoOrganParams::neoLfoTarget, "LFO MOVES", NeoOrganParams::getNeoLfoTargetNames());
     resized();
 }
 

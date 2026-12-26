@@ -37,6 +37,15 @@ namespace NeoOrganParams
         NumScannerModes
     };
 
+    // Where the Neo Spectral LFO goes
+    enum NeoLfoTarget
+    {
+        LfoToCutoff = 0,
+        LfoToMorph,
+        LfoToBoth
+    };
+    inline juce::StringArray getNeoLfoTargetNames() { return { "Cutoff", "Morph", "Both" }; }
+
     // Parameter ID Constants
     inline const juce::String model = "model";
 
@@ -153,6 +162,7 @@ namespace NeoOrganParams
     inline const juce::String neoLfoDepth       = "neo_lfo_depth";
     inline const juce::String neoLfoSync        = "neo_lfo_sync";
     inline const juce::String neoLfoDiv         = "neo_lfo_div";
+    inline const juce::String neoLfoTarget = "neo_lfo_target"; // see NeoLfoTarget
 
     // FX - Rotary Speaker
     inline const juce::String rotarySpeed      = "rotary_speed";

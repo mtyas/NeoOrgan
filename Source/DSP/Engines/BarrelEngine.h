@@ -1,6 +1,7 @@
 #pragma once
 
 #include "OrganEngine.h"
+#include "../Wander.h"
 #include <array>
 #include <vector>
 #include <random>
@@ -58,10 +59,16 @@ namespace NeoOrganDSP
         std::array<PipeVoice, 128> pipes;
         int activeNoteCount = 0;
 
-        // Bellows & crank cycle
-        float crankPhase = 0.0f;
-        float bellowsPressure = 1.0f;
+        // The wind: a reservoir on a spring, filled by the crank (or feet, or a blower) and emptied by the pipes
+        float crankPhase = 0.0f, crankStrength = 1.0f;
+        float bellowsPressure = 1.0f, bellowsSpeed = 0.0f;
+        bool windIsUp = false;
+        float flueNow = -1.0f, reedNow = 0.0f;
+        Wander hand { 77u };
+
+        // The tremulant: a valve that shakes the wind, never twice in the same way
         float tremulantPhase = 0.0f;
+        Wander shakePace { 5021u }, shakeDepth { 31337u }, shakeAir { 90210u };
 
         int character = NeoOrganParams::StreetOrgan;
         void setCharacter(int newCharacter);

@@ -64,10 +64,12 @@ namespace NeoOrganDSP
         float hornAngle = 0.0f;
         float drumAngle = 0.0f;
 
-        float drive = 0.2f;
-        float balance = 0.5f;
-        float stereoWidth = 0.85f;
-        float mix = 0.8f;
+        // Where the knobs are, and where the sound is on its way there
+        float targetDrive = 0.2f, drive = 0.2f;
+        float targetBalance = 0.5f, balance = 0.5f;
+        float targetWidth = 0.85f, stereoWidth = 0.85f;
+        float targetMix = 0.8f, mix = 0.8f;
+        bool isFresh = true;
 
         // Crossover filter (~800 Hz)
         OnePoleLPF crossoverLPF;

@@ -103,6 +103,7 @@ namespace NeoOrganParams
         std::atomic<float>* rotaryHornRamp = nullptr;
         std::atomic<float>* rotaryDrumRamp = nullptr;
         std::atomic<float>* hammondAge = nullptr;
+        std::atomic<float>* neoLfoTarget = nullptr;
         std::atomic<float>* hammondGears = nullptr;
         std::atomic<float>* barrelCharacter = nullptr;
         std::atomic<float>* cabinet = nullptr;
@@ -215,6 +216,7 @@ namespace NeoOrganParams
             rotaryHornRamp = apvts.getRawParameterValue(NeoOrganParams::rotaryHornRamp);
             rotaryDrumRamp = apvts.getRawParameterValue(NeoOrganParams::rotaryDrumRamp);
             hammondAge = apvts.getRawParameterValue(NeoOrganParams::hammondAge);
+            neoLfoTarget = apvts.getRawParameterValue(NeoOrganParams::neoLfoTarget);
             hammondGears = apvts.getRawParameterValue(NeoOrganParams::hammondGears);
             barrelCharacter = apvts.getRawParameterValue(NeoOrganParams::barrelCharacter);
             cabinet = apvts.getRawParameterValue(NeoOrganParams::cabinet);

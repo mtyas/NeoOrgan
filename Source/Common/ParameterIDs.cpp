@@ -246,6 +246,8 @@ namespace NeoOrganParams
         params.push_back(std::make_unique<juce::AudioParameterChoice>(juce::ParameterID(ampModel, 3), "Amplifier", getAmpNames(), 0));
         params.push_back(std::make_unique<juce::AudioParameterChoice>(juce::ParameterID(springTank, 3), "Spring Tank", getSpringNames(), 0));
 
+        params.push_back(std::make_unique<juce::AudioParameterChoice>(juce::ParameterID(neoLfoTarget, 4), "Neo LFO Target", getNeoLfoTargetNames(), 0));
+
         return { params.begin(), params.end() };
     }
 }

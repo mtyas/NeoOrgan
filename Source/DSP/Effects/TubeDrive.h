@@ -22,6 +22,9 @@ namespace NeoOrganDSP
             dcBlockerR.reset();
             amp.prepare(sampleRate);
             fadeStep = static_cast<float>(1.0 / (0.005 * sampleRate));
+            rate = static_cast<float>(sampleRate);
+            following = 1.0f - std::exp(-1.0f / (rate * 0.02f));
+            isFresh = true;
         }
 
         /** 0 is the organ's own preamp; the others are amplifiers, see getAmpNames() */
@@ -38,28 +41,38 @@ namespace NeoOrganDSP
 
         void setParameters(float driveNorm, float toneNorm, float mixNorm, float sampleRate)
         {
-            drive = std::clamp(driveNorm, 0.0f, 1.0f);
-            mix = std::clamp(mixNorm, 0.0f, 1.0f);
+            targetDrive = std::clamp(driveNorm, 0.0f, 1.0f);
+            targetMix = std::clamp(mixNorm, 0.0f, 1.0f);
 
-            float cutoff = 1500.0f + toneNorm * 12000.0f;
-            toneLPF_L.setCutoff(cutoff, sampleRate);
-            toneLPF_R.setCutoff(cutoff, sampleRate);
+            targetCutoff = 1500.0f + toneNorm * 12000.0f;
+            juce::ignoreUnused(sampleRate);
+            if (isFresh)
+            {
+                isFresh = false;
+                drive = targetDrive;
+                mix = targetMix;
+                setCutoff(targetCutoff);
+            }
         }
 
         void process(const float* inL, const float* inR, float* outL, float* outR, int numSamples)
         {
-            if (mix <= 0.001f && inL == outL && inR == outR)
+            if (targetMix <= 0.001f && mix <= 0.001f && inL == outL && inR == outR)
             {
+                mix = 0.0f;
+                drive = targetDrive;
+                if (cutoff != targetCutoff) setCutoff(targetCutoff);
                 if (model != wanted) switchModel();
                 fade = 1.0f;
                 return;
             }
 
-            const float driveGain = 1.0f + drive * 5.0f;
-            const float compGain = 1.0f / std::sqrt(1.0f + drive * 5.0f);
-
             for (int i = 0; i < numSamples; ++i)
             {
+                drive += (targetDrive - drive) * following;
+                mix += (targetMix - mix) * following;
+                if ((i & 15) == 0 && cutoff != targetCutoff)
+                    setCutoff(std::abs(targetCutoff - cutoff) < 1.0f ? targetCutoff : cutoff + (targetCutoff - cutoff) * std::min(1.0f, 16.0f * following));
                 if (model != wanted)
                 {
                     // Fades to the dry organ, changes, and fades back
@@ -79,6 +92,7 @@ namespace NeoOrganDSP
                 }
 
                 // Asymmetric tube distortion (12AX7 emulation)
+                const float driveGain = 1.0f + drive * 5.0f, compGain = 1.0f / std::sqrt(driveGain);
                 float satL = asymmetricTube(inL[i], driveGain, 0.12f) * compGain;
                 float satR = asymmetricTube(inR[i], driveGain, 0.12f) * compGain;
 
@@ -97,6 +111,13 @@ namespace NeoOrganDSP
         }
 
     private:
+        void setCutoff(float hz) noexcept
+        {
+            cutoff = hz;
+            toneLPF_L.setCutoff(hz, rate);
+            toneLPF_R.setCutoff(hz, rate);
+        }
+
         void switchModel() noexcept
         {
             model = wanted;
@@ -110,8 +131,11 @@ namespace NeoOrganDSP
         AmpModel amp;
         int model = 0, wanted = 0;
         float fade = 1.0f, fadeStep = 0.005f;
-        float drive = 0.25f;
-        float mix = 0.0f;
+        float targetDrive = 0.25f, drive = 0.25f;
+        float targetMix = 0.0f, mix = 0.0f;
+        float targetCutoff = 6000.0f, cutoff = 6000.0f;
+        float rate = 44100.0f, following = 0.001f;
+        bool isFresh = true;
         OnePoleLPF toneLPF_L;
         OnePoleLPF toneLPF_R;
         DCBlocker dcBlockerL;

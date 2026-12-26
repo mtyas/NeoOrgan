@@ -29,6 +29,7 @@ namespace NeoOrganDSP
         room = targetRoom;
         hornAngle = 0.0f;
         drumAngle = 0.0f;
+        isFresh = true;
         currentHornSpeed = targetHornSpeed;
         currentDrumSpeed = targetDrumSpeed;
     }
@@ -61,17 +62,17 @@ namespace NeoOrganDSP
 
     void RotarySpeaker::setDrive(float newDrive)
     {
-        drive = std::clamp(newDrive, 0.0f, 1.0f);
+        targetDrive = std::clamp(newDrive, 0.0f, 1.0f);
     }
 
     void RotarySpeaker::setBalance(float hornDrumBalance)
     {
-        balance = std::clamp(hornDrumBalance, 0.0f, 1.0f);
+        targetBalance = std::clamp(hornDrumBalance, 0.0f, 1.0f);
     }
 
     void RotarySpeaker::setStereoWidth(float width)
     {
-        stereoWidth = std::clamp(width, 0.0f, 1.0f);
+        targetWidth = std::clamp(width, 0.0f, 1.0f);
     }
 
     void RotarySpeaker::setMicDistance(float metres)
@@ -90,7 +91,7 @@ namespace NeoOrganDSP
 
     void RotarySpeaker::setMix(float newMix)
     {
-        mix = std::clamp(newMix, 0.0f, 1.0f);
+        targetMix = std::clamp(newMix, 0.0f, 1.0f);
     }
 
     float RotarySpeaker::readDelayInterpolated(float delaySamples) const noexcept
@@ -113,7 +114,6 @@ namespace NeoOrganDSP
         if (numSamples <= 0) return;
 
         const float invSampleRate = 1.0f / static_cast<float>(currentSampleRate);
-        const float driveGain = 1.0f + drive * 3.5f;
 
         // Inertia per sample
         // Ramp times are to 95% of the way (three time constants). Coasting down takes a third longer.
@@ -125,8 +125,22 @@ namespace NeoOrganDSP
         const float drumCoeff = coefficient(drumRampSeconds, targetDrumSpeed < currentDrumSpeed);
         const float micCoeff = 1.0f - std::exp(-invSampleRate / 0.03f);
 
+        if (isFresh)
+        {
+            isFresh = false;
+            drive = targetDrive;
+            balance = targetBalance;
+            stereoWidth = targetWidth;
+            mix = targetMix;
+        }
+
         for (int i = 0; i < numSamples; ++i)
         {
+            drive += (targetDrive - drive) * micCoeff;
+            balance += (targetBalance - balance) * micCoeff;
+            stereoWidth += (targetWidth - stereoWidth) * micCoeff;
+            mix += (targetMix - mix) * micCoeff;
+
             // Update speeds with physical inertia
             currentHornSpeed += (targetHornSpeed - currentHornSpeed) * hornCoeff;
             currentDrumSpeed += (targetDrumSpeed - currentDrumSpeed) * drumCoeff;
@@ -141,7 +155,7 @@ namespace NeoOrganDSP
             // Mono sum input with auto-gain compensated saturation
             float inMono = 0.5f * (inputL[i] + inputR[i]);
             float drivenMono = inMono;
-            if (drive > 0.01f)
+            if (drive > 0.0005f)
             {
                 float dGain = 1.0f + drive * 3.0f;
                 float compGain = 1.0f / (1.0f + drive * 1.5f);
